@@ -91,7 +91,8 @@ jobs:
           if (Test-Path $root) {
             Get-ChildItem -Path $root -Filter "install.txt" -Recurse -ErrorAction SilentlyContinue |
               ForEach-Object {
-                $safeName = ($_.FullName.Substring($root.Length).TrimStart("\\","/") -replace '[\\\\/:*?"<>|]', '_')
+                $relative = $_.FullName.Substring($root.Length).TrimStart([char[]]@('\','/'))
+                $safeName = $relative -replace '[\\/:*?"<>|]', '_'
                 Copy-Item $_.FullName (Join-Path $dest $safeName) -Force
               }
           }

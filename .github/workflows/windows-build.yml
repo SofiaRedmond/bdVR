@@ -11,93 +11,63 @@ permissions:
 
 jobs:
   build-client:
-    runs-on: windows-2022
+    runs-on: windows-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Enable MSVC environment
-        uses: ilammy/msvc-dev-cmd@v1
+      - name: Set up XMake
+        uses: xmake-io/github-action-setup-xmake@v1
+
+      - name: Cache XMake packages
+        uses: actions/cache@v4
         with:
-          arch: x64
+          path: ~/AppData/Local/.xmake
+          key: xmake-${{ runner.os }}-${{ hashFiles('xmake.lua') }}
+          restore-keys: |
+            xmake-${{ runner.os }}-
 
-      - name: Install XMake and LLVM
-        shell: pwsh
-        run: |
-          choco install llvm --yes --no-progress
-          if ($LASTEXITCODE -ne 0) {
-            throw "Failed to install LLVM."
-          }
-
-          $installer = Join-Path $env:RUNNER_TEMP "xmake-v3.1.3.win64.exe"
-          Invoke-WebRequest -Uri "https://github.com/xmake-io/xmake/releases/download/v3.1.3/xmake-v3.1.3.win64.exe" -OutFile $installer
-          $process = Start-Process -FilePath $installer -ArgumentList "/S" -Wait -PassThru
-          if ($process.ExitCode -ne 0) {
-            throw "XMake 3.1.3 installer failed with exit code $($process.ExitCode)."
-          }
+      - name: Set up LLVM
+        uses: ZhongRuoyu/setup-llvm@v0
+        with:
+          llvm-version: 22
 
       - name: Report toolchain versions
         shell: pwsh
         run: |
-          $xmake = Join-Path $env:ProgramFiles "xmake\xmake.exe"
-          $env:Path = "$(Split-Path $xmake);$env:ProgramFiles\LLVM\bin;$env:ProgramData\chocolatey\bin;$env:Path"
-          & $xmake --version
+          xmake --version
           clang-cl --version
           cl
 
-      - name: Inspect official LeviLamina release package
+      - name: Update XMake repositories
         shell: pwsh
         run: |
-          $archive = Join-Path $env:RUNNER_TEMP "levilamina-client-release.zip"
-          $report = Join-Path $env:GITHUB_WORKSPACE "levilamina-release-layout.txt"
-          Invoke-WebRequest -Uri "https://github.com/LiteLDev/LeviLamina/releases/download/v26.60.14/levilamina-v26.60.14-client-release-windows-x64.zip" -OutFile $archive
-          "Official LeviLamina v26.60.14 client release archive contents:" | Set-Content $report
-          tar -tf $archive | Tee-Object -FilePath $report -Append
+          xmake repo -u 2>&1 | Tee-Object -FilePath repository-update.log
           if ($LASTEXITCODE -ne 0) {
-            throw "Could not inspect the LeviLamina release archive."
+            throw "XMake repository update failed."
           }
 
-      - name: Configure BedrockVR for Minecraft 1.26.60 client
+      - name: Configure BedrockVR client
         shell: pwsh
         run: |
-          $xmake = Join-Path $env:ProgramFiles "xmake\xmake.exe"
-          $env:Path = "$(Split-Path $xmake);$env:ProgramFiles\LLVM\bin;$env:ProgramData\chocolatey\bin;$env:Path"
-          & $xmake f -y -p windows -a x64 -m release --target_type=client 2>&1 | Tee-Object -FilePath configure.log
+          xmake f -y -p windows -a x64 -m release --target_type=client 2>&1 | Tee-Object -FilePath configure.log
           if ($LASTEXITCODE -ne 0) {
             throw "XMake configuration failed."
           }
 
-      - name: Inspect LeviLamina package layout
-        shell: pwsh
-        run: |
-          $root = Join-Path $env:LOCALAPPDATA ".xmake"
-          $report = Join-Path $env:GITHUB_WORKSPACE "package-layout.txt"
-          "Searching XMake package storage: $root" | Tee-Object -FilePath $report
-          if (Test-Path $root) {
-            Get-ChildItem -Path $root -Filter "NativeMod.h" -Recurse -ErrorAction SilentlyContinue |
-              ForEach-Object { "HEADER: $($_.FullName)" | Tee-Object -FilePath $report -Append }
-            Get-ChildItem -Path $root -Directory -Recurse -ErrorAction SilentlyContinue |
-              Where-Object { $_.FullName -match "levilamina" -and $_.Name -in @("include", "installdir", "packages") } |
-              Select-Object -ExpandProperty FullName |
-              ForEach-Object { "PACKAGE_DIR: $_" | Tee-Object -FilePath $report -Append }
-          }
-          Get-Content $report
-
       - name: Build BedrockVR
         shell: pwsh
         run: |
-          $xmake = Join-Path $env:ProgramFiles "xmake\xmake.exe"
-          $env:Path = "$(Split-Path $xmake);$env:ProgramFiles\LLVM\bin;$env:ProgramData\chocolatey\bin;$env:Path"
-          & $xmake -vD 2>&1 | Tee-Object -FilePath build.log
+          xmake -vD -w -y 2>&1 | Tee-Object -FilePath build.log
           if ($LASTEXITCODE -ne 0) {
-            throw "BedrockVR compilation failed."
+            throw "BedrockVR build failed."
           }
 
       - name: Collect XMake dependency diagnostics
         if: always()
         shell: pwsh
         run: |
-          $root = Join-Path $env:LOCALAPPDATA ".xmake\\cache\\packages"
+          $root = Join-Path $env:LOCALAPPDATA ".xmake\cache\packages"
           $dest = Join-Path $env:GITHUB_WORKSPACE "xmake-diagnostics"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           if (Test-Path $root) {
@@ -110,18 +80,18 @@ jobs:
           }
           Get-ChildItem -Path $dest -File | ForEach-Object {
             Write-Host "===== $($_.Name) ====="
-            Get-Content $_.FullName -Tail 250
+            Get-Content $_.FullName -Tail 200
           }
 
-      - name: Upload build output and logs
+      - name: Upload build output and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bedrockvr-windows-x64-build
           path: |
             bin/**
+            repository-update.log
             configure.log
-            levilamina-release-layout.txt
             build.log
             xmake-diagnostics/**
           if-no-files-found: warn

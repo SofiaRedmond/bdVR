@@ -29,6 +29,12 @@ jobs:
             throw "Failed to install XMake and LLVM."
           }
 
+          $xmakeDir = Join-Path $env:ProgramFiles "xmake"
+          $llvmDir = Join-Path $env:ProgramFiles "LLVM\bin"
+          "$xmakeDir" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "$llvmDir" | Out-File -FilePath $env:GITHUB_PATH -Append
+          $env:Path = "$xmakeDir;$llvmDir;$env:Path"
+
       - name: Report toolchain versions
         shell: pwsh
         run: |

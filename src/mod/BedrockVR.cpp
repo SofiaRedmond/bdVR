@@ -11,7 +11,6 @@
 #include "mc/external/bgfx/RendererContextD3D12.h"
 
 #include <d3d11.h>
-#include <d3d12.h>
 #include <dxgi.h>
 #include <cstring>
 #include "rendering/DxgiAdapterProbe.h"
@@ -94,12 +93,14 @@ void logNativeRendererAdapter(char const* slot, bgfx::RendererContextI* renderer
             return;
         }
 
-        const LUID adapterLuid = device->GetAdapterLuid();
+        // LeviLamina's generated D3D12 headers intentionally forward-declare
+        // some SDK structures; including the full Windows SDK d3d12.h here
+        // causes type redefinitions. Keep this branch to safe device-presence
+        // diagnostics until an ABI-compatible adapter query is available.
         logger.info(
-            "bgfx renderer context '{}': native D3D12 adapter LUID high={}, low={}.",
+            "bgfx renderer context '{}': native D3D12 device is present at {}. Adapter LUID query is deferred.",
             slot,
-            static_cast<unsigned int>(adapterLuid.HighPart),
-            adapterLuid.LowPart
+            static_cast<void*>(device)
         );
         return;
     }

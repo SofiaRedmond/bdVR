@@ -12,16 +12,20 @@ The official LeviLamina compatibility table lists client 1.26.60.5 under LeviLam
 
 ## Build dependency policy
 
-- XMake dependency: `levilamina 26.60.*`.
+- XMake dependency: `levilamina 26.60.14`.
 - The Lip client package range is restricted to LeviLamina releases newer than 26.60.6 and below 26.61.0, because the client variant is represented in the newer `lip.toml` package format.
+- OpenXR SDK dependency: 1.1.49.
 - Re-check the official compatibility table and package metadata before changing either range.
 
-## Important distinction
+## Current implementation
 
-This target selection only establishes the intended loader/game compatibility. It does **not** establish that BedrockVR's VR rendering integration works. The current C++ source is a minimal LeviLamina client module that logs lifecycle messages; it does not create an OpenXR session, render stereo views, or communicate with a headset.
+BedrockVR is a native LeviLamina client mod with an initial OpenXR runtime-discovery layer. On enable, it attempts to create an OpenXR instance, enable available D3D11/D3D12 graphics extensions, discover an HMD system, query runtime adapter requirements, and read stereo view recommendations.
+
+This target selection and successful CI compilation do **not** establish that the mod has been loaded in Minecraft, that a headset is connected, or that VR rendering works.
 
 ## References
 
 - [LeviLamina supported versions](https://levimc.org/LeviLamina/versions/)
 - [LeviLamina C++ mod build tutorial](https://levimc.org/tutorials/develop/first-mod/)
 - [LeviLamina releases](https://github.com/LiteLDev/LeviLamina/releases)
+- [OpenXR and RenderDragon research](renderer-investigation.md)

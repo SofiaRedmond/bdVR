@@ -1,7 +1,5 @@
 add_rules("mode.debug", "mode.release")
 
--- Use a project-local LeviLamina package overlay to apply a narrowly scoped upstream header fix.
-add_repositories("bdvr-local packages", {rootdir = os.scriptdir()})
 add_repositories("levimc-repo https://github.com/LiteLDev/xmake-repo.git")
 
 option("target_type")
@@ -10,8 +8,7 @@ option("target_type")
     set_values("server", "client")
 option_end()
 
--- Bedrock 1.26.60.05 client is supported by LeviLamina 26.60.x.
--- Pin LeviLamina 26.60.14 to test the newer compatible source revision.
+-- Minecraft Bedrock 1.26.60.x client; keep this aligned with lip.toml.
 add_requires("levilamina 26.60.14", {configs = {target_type = get_config("target_type")}})
 add_requires("levibuildscript")
 

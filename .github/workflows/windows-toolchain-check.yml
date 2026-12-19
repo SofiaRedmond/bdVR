@@ -35,21 +35,18 @@ jobs:
             throw "Chocolatey could not install XMake and LLVM."
           }
 
-          $xmakeDir = Join-Path $env:ProgramFiles "xmake"
-          $llvmDir = Join-Path $env:ProgramFiles "LLVM\bin"
-          $env:Path = "$xmakeDir;$llvmDir;$env:ProgramData\chocolatey\bin;$env:Path"
-          "PATH=$env:Path" | Out-File -FilePath $env:GITHUB_ENV -Append
-
       - name: Inspect compiler and build tools
         shell: pwsh
         run: |
+          $xmake = Join-Path $env:ProgramFiles "xmake\xmake.exe"
+          $env:Path = "$(Split-Path $xmake);$env:ProgramFiles\LLVM\bin;$env:ProgramData\chocolatey\bin;$env:Path"
           $report = @()
           $report += "BedrockVR Windows toolchain diagnostic"
           $report += "Runner: $env:ImageOS $env:ImageVersion"
           $report += "Architecture: $env:PROCESSOR_ARCHITECTURE"
           $report += ""
 
-          foreach ($tool in @("git", "xmake", "clang-cl", "clang", "cl", "cmake")) {
+          foreach ($tool in @("git", "clang-cl", "clang", "cl", "cmake")) {
             $report += "===== $tool ====="
             $command = Get-Command $tool -ErrorAction SilentlyContinue
             if ($null -eq $command) {
@@ -66,9 +63,17 @@ jobs:
             $report += ""
           }
 
+          $report += "===== xmake ====="
+          if (Test-Path $xmake) {
+            $report += "Path: $xmake"
+            $report += (& $xmake --version 2>&1 | Select-Object -First 3)
+          } else {
+            $report += "NOT FOUND: $xmake"
+          }
+
           $report | Tee-Object -FilePath toolchain-report.txt
-          if (-not (Get-Command xmake -ErrorAction SilentlyContinue)) {
-            throw "XMake is not available after installation."
+          if (-not (Test-Path $xmake)) {
+            throw "XMake executable is not available at $xmake."
           }
           if (-not (Get-Command clang-cl -ErrorAction SilentlyContinue)) {
             throw "clang-cl is not available after installation."

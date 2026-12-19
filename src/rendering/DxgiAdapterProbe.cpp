@@ -3,6 +3,8 @@
 #include <windows.h>
 #include <dxgi1_2.h>
 
+#include <utility>
+
 namespace bedrockvr::rendering {
 
 namespace {
@@ -17,8 +19,9 @@ std::string toUtf8(const wchar_t* value) {
         return {};
     }
 
-    std::string result(static_cast<std::size_t>(required - 1), '\0');
+    std::string result(static_cast<std::size_t>(required), '\0');
     WideCharToMultiByte(CP_UTF8, 0, value, -1, result.data(), required, nullptr, nullptr);
+    result.pop_back();
     return result;
 }
 

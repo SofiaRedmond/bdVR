@@ -2,7 +2,7 @@
 
 Experimental research project to investigate restoring a VR experience to Minecraft Bedrock for Windows, targeting Meta Quest 3/3S through PCVR and OpenXR.
 
-> **Status: OpenXR discovery scaffold builds successfully.** GitHub Actions compiles the Windows x64 client DLL and generates a native LeviLamina package under `bin/BedrockVR/`. The code creates an OpenXR instance, discovers an HMD system, and inspects runtime graphics extensions and primary-stereo view recommendations. It has not yet been tested inside Minecraft or with a connected Quest headset. There is no VR session or stereo rendering yet.
+> **Status: OpenXR runtime and Direct3D requirements discovery compile successfully.** GitHub Actions builds the Windows x64 client DLL and validates a native LeviLamina package. The mod enumerates and enables the runtime's available D3D11/D3D12 OpenXR extensions, discovers an HMD system, queries the runtime-required adapter LUID and minimum feature levels, and reads stereo view recommendations. It has not yet been tested inside Minecraft or with a connected Quest headset. There is no OpenXR session or stereo rendering yet.
 
 ## Current milestone
 
@@ -10,18 +10,19 @@ Experimental research project to investigate restoring a VR experience to Minecr
 - Target compatibility pinned to LeviLamina 26.60.14 / Minecraft Bedrock 1.26.60.5.
 - OpenXR SDK 1.1.49 linked into the mod.
 - OpenXR instance creation and runtime name query.
+- Runtime extension enumeration before instance creation.
+- Conditional enablement of D3D11 and D3D12 graphics extensions.
 - HMD system discovery.
-- D3D11/D3D12 extension availability inspection.
+- Runtime-required D3D adapter LUID and minimum feature-level queries.
 - Primary-stereo view count and recommended per-view dimensions.
 - Native mod manifest generation and CI validation.
+- A clean installable package ZIP is produced by CI.
 
-## Goals
+## Important distinction
 
-- Investigate an OpenXR-based VR runtime for Meta Quest PCVR.
-- Research how to obtain and update Minecraft Bedrock camera/view data safely.
-- Explore rendering and input integration without assuming undocumented Bedrock internals.
-- Keep the VR core independent from any specific mod loader where practical.
-- Automate builds and diagnostics through GitHub Actions.
+The adapter LUID queried from OpenXR identifies the adapter required by the OpenXR runtime. It does not identify the graphics device used by Minecraft. The next engineering milestone is to identify Bedrock RenderDragon's actual D3D device and compare its adapter with the OpenXR requirement.
+
+Public sources confirm RenderDragon on Windows and DirectX as the Windows graphics family, but do not yet establish whether the exact target Bedrock client 1.26.60.5 uses D3D11 or D3D12 for its active renderer. Vibrant Visuals' D3D12 requirements must not be generalized to every rendering mode. See [the renderer investigation](docs/renderer-investigation.md).
 
 ## Planned components
 
@@ -34,17 +35,16 @@ Experimental research project to investigate restoring a VR experience to Minecr
 
 1. Keep the Windows build and native mod package reproducible.
 2. Verify OpenXR runtime and headset discovery on the target PC.
-3. Identify Bedrock's actual graphics API, device, queue, and frame lifecycle.
-4. Establish a valid OpenXR graphics binding and session.
-5. Add stereo rendering, camera pose, and controller input incrementally.
+3. Identify Bedrock's actual graphics API, device, adapter, and frame lifecycle.
+4. Compare the Bedrock adapter with OpenXR's required adapter.
+5. Establish a valid OpenXR graphics binding and session.
+6. Add stereo rendering, camera pose, and controller input incrementally.
 
 ## Important limitations
 
-OpenXR extension availability and recommended stereo dimensions do not prove that a headset is connected or that a session can be created. The current implementation does not create an OpenXR session, swapchains, or eye views.
+The current implementation does not create an OpenXR session, swapchains, or eye views. It does not yet read headset pose or controller state. A successful CI build proves compilation and package structure only; it does not prove the mod loads in Minecraft or that VR works.
 
 Hooking the graphics presentation function alone does not create stereo rendering. A complete implementation must correctly provide two eye views, projection and view matrices, render targets, frame timing, and input integration. Minecraft updates may break internal hooks.
-
-No compatibility claim is made until it has been tested against an exact Bedrock build and real PCVR runtime.
 
 ## Repository layout
 
@@ -54,13 +54,13 @@ src/
   input/        VR input mapping
   mod/          Mod entry point and lifecycle
   rendering/    Stereo rendering research
-  vr/openxr/    OpenXR runtime discovery
+  vr/openxr/    OpenXR runtime and graphics requirement discovery
 docs/           Design notes and compatibility records
 ```
 
 ## Build output
 
-The Windows client workflow validates the DLL and the generated `bin/BedrockVR/manifest.json` package. Download the `bedrockvr-windows-x64-build` artifact from the latest successful [Windows build](https://github.com/SofiaRedmond/bdVR/actions/workflows/windows-build.yml).
+The Windows client workflow validates the DLL and generated `bin/BedrockVR/manifest.json`, then creates `BedrockVR-client-windows-x64.zip` containing the installable native mod package. Download it from the latest successful [Windows build](https://github.com/SofiaRedmond/bdVR/actions/workflows/windows-build.yml).
 
 ## Contributions
 

@@ -1,7 +1,5 @@
 #include "vr/openxr/OpenXRRuntime.h"
 
-#include <openxr/openxr_platform.h>
-
 #include <cstring>
 #include <vector>
 
@@ -55,9 +53,9 @@ bool OpenXRRuntime::initialize() {
         if (XR_SUCCEEDED(mLastResult)) {
             for (const auto& extension : extensions) {
                 mSupportsD3D11 = mSupportsD3D11
-                    || std::strcmp(extension.extensionName, XR_KHR_D3D11_ENABLE_EXTENSION_NAME) == 0;
+                    || std::strcmp(extension.extensionName, "XR_KHR_D3D11_enable") == 0;
                 mSupportsD3D12 = mSupportsD3D12
-                    || std::strcmp(extension.extensionName, XR_KHR_D3D12_ENABLE_EXTENSION_NAME) == 0;
+                    || std::strcmp(extension.extensionName, "XR_KHR_D3D12_enable") == 0;
             }
         }
     }

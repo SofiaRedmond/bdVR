@@ -29,6 +29,34 @@ bool BedrockVR::enable() {
             mOpenXR.recommendedWidth(),
             mOpenXR.recommendedHeight()
         );
+
+        if (XR_SUCCEEDED(mOpenXR.d3d11RequirementsResult())) {
+            getSelf().getLogger().info(
+                "OpenXR D3D11 adapter requirement: LUID high={}, low={}, minimum feature level={}",
+                mOpenXR.d3d11AdapterLuidHigh(),
+                mOpenXR.d3d11AdapterLuidLow(),
+                mOpenXR.d3d11MinFeatureLevel()
+            );
+        } else if (mOpenXR.supportsD3D11()) {
+            getSelf().getLogger().warn(
+                "OpenXR D3D11 extension is enabled, but adapter requirements query failed: {}",
+                static_cast<int>(mOpenXR.d3d11RequirementsResult())
+            );
+        }
+
+        if (XR_SUCCEEDED(mOpenXR.d3d12RequirementsResult())) {
+            getSelf().getLogger().info(
+                "OpenXR D3D12 adapter requirement: LUID high={}, low={}, minimum feature level={}",
+                mOpenXR.d3d12AdapterLuidHigh(),
+                mOpenXR.d3d12AdapterLuidLow(),
+                mOpenXR.d3d12MinFeatureLevel()
+            );
+        } else if (mOpenXR.supportsD3D12()) {
+            getSelf().getLogger().warn(
+                "OpenXR D3D12 extension is enabled, but adapter requirements query failed: {}",
+                static_cast<int>(mOpenXR.d3d12RequirementsResult())
+            );
+        }
     } else {
         getSelf().getLogger().warn(
             "OpenXR initialization or HMD discovery failed (result: {}). "

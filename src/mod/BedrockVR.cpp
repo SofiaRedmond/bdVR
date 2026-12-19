@@ -136,15 +136,21 @@ bool logActiveBgfxRendererContexts() {
     // never infer offsets or retain these pointers beyond this diagnostic.
     bgfx::Context* context = bgfx::s_ctx();
     if (!context) {
-        BedrockVR::getInstance().getSelf().getLogger().warn("bgfx Context is not initialized; active renderer backend is not available yet.");
         return false;
     }
 
     auto* renderContext = context->m_renderCtx;
     auto* mainContext = context->m_renderMain;
-    logBgfxRendererContext("render", renderContext);
-    logBgfxRendererContext("main", mainContext);
-    return renderContext != nullptr || mainContext != nullptr;
+    if (!renderContext && !mainContext) {
+        return false;
+    }
+    if (renderContext) {
+        logBgfxRendererContext("render", renderContext);
+    }
+    if (mainContext) {
+        logBgfxRendererContext("main", mainContext);
+    }
+    return true;
 }
 
 } // namespace

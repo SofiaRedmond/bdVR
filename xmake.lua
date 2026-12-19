@@ -11,6 +11,8 @@ option_end()
 -- Minecraft Bedrock 1.26.60.x client; keep this aligned with lip.toml.
 add_requires("levilamina 26.60.14", {configs = {target_type = get_config("target_type")}})
 add_requires("levibuildscript")
+-- Khronos OpenXR SDK: headers and loader used by the independent VR core.
+add_requires("openxr 1.1.49")
 
 if not has_config("vs_runtime") then
     set_runtimes("MD")
@@ -38,7 +40,7 @@ target("BedrockVR")
         )
         set_toolchains("clang-cl")
     end
-    add_packages("levilamina")
+    add_packages("levilamina", "openxr")
     set_kind("shared")
     set_languages("c++20")
     set_symbols("debug")

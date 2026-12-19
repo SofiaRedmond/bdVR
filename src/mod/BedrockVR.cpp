@@ -18,6 +18,17 @@ bool BedrockVR::enable() {
     if (mOpenXR.initialize()) {
         getSelf().getLogger().info("OpenXR instance initialized; runtime: {}", mOpenXR.runtimeName());
         getSelf().getLogger().info("OpenXR HMD system discovered.");
+        getSelf().getLogger().info(
+            "OpenXR graphics extensions: D3D11={}, D3D12={}",
+            mOpenXR.supportsD3D11(),
+            mOpenXR.supportsD3D12()
+        );
+        getSelf().getLogger().info(
+            "OpenXR primary-stereo views: count={}, recommended size={}x{} per view",
+            mOpenXR.viewCount(),
+            mOpenXR.recommendedWidth(),
+            mOpenXR.recommendedHeight()
+        );
     } else {
         getSelf().getLogger().warn(
             "OpenXR initialization or HMD discovery failed (result: {}). "

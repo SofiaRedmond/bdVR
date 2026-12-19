@@ -2,7 +2,7 @@
 
 Experimental research project to investigate restoring a VR experience to Minecraft Bedrock for Windows, targeting Meta Quest 3/3S through PCVR and OpenXR.
 
-> **Status: OpenXR runtime and Direct3D requirements discovery compile successfully.** GitHub Actions builds the Windows x64 client DLL and validates a native LeviLamina package. The mod enumerates and enables the runtime's available D3D11/D3D12 OpenXR extensions, discovers an HMD system, queries the runtime-required adapter LUID and minimum feature levels, and reads stereo view recommendations. It has not yet been tested inside Minecraft or with a connected Quest headset. There is no OpenXR session or stereo rendering yet.
+> **Status: diagnostic client build succeeds; ready for the first in-launcher loading test.** The current build creates an OpenXR instance, discovers the HMD system when a runtime is available, queries graphics requirements and stereo view recommendations, and inspects BGFX's live renderer contexts. It reads the native D3D11 device and adapter LUID when that backend is reported; for D3D12 it currently confirms the native device pointer only. If BGFX is not initialized when the mod enables, a client-level-tick listener retries the read-only diagnostic. This build has not yet been tested inside Minecraft or with a connected Quest headset. It does not create an OpenXR session, swapchains, or stereo rendering.
 
 ## Current milestone
 
@@ -20,7 +20,7 @@ Experimental research project to investigate restoring a VR experience to Minecr
 
 ## Important distinction
 
-The adapter LUID queried from OpenXR identifies the adapter required by the OpenXR runtime. It does not identify the graphics device used by Minecraft. The next engineering milestone is to identify Bedrock RenderDragon's actual D3D device and compare its adapter with the OpenXR requirement.
+The adapter LUID queried from OpenXR identifies the adapter required by the OpenXR runtime. It does not identify the graphics device used by Minecraft. The immediate next milestone is to install this diagnostic build in the target LeviLauncher instance and inspect its runtime logs. This will confirm whether the active BGFX context and native device can be read safely at runtime, and whether the D3D11 adapter matches OpenXR's requirement. D3D12 adapter identification and its required command queue remain unresolved.
 
 Public sources confirm RenderDragon on Windows and DirectX as the Windows graphics family, but do not yet establish whether the exact target Bedrock client 1.26.60.5 uses D3D11 or D3D12 for its active renderer. Vibrant Visuals' D3D12 requirements must not be generalized to every rendering mode. See [the renderer investigation](docs/renderer-investigation.md).
 
@@ -35,8 +35,8 @@ Public sources confirm RenderDragon on Windows and DirectX as the Windows graphi
 
 1. Keep the Windows build and native mod package reproducible.
 2. Verify OpenXR runtime and headset discovery on the target PC.
-3. Identify Bedrock's actual graphics API, device, adapter, and frame lifecycle.
-4. Compare the Bedrock adapter with OpenXR's required adapter.
+3. Run the first in-launcher diagnostic test and identify Bedrock's active graphics API/device.
+4. Confirm the Bedrock adapter matches OpenXR's required adapter (D3D11 path first; D3D12 still needs queue/adapter work).
 5. Establish a valid OpenXR graphics binding and session.
 6. Add stereo rendering, camera pose, and controller input incrementally.
 

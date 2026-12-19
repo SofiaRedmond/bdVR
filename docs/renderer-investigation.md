@@ -10,7 +10,7 @@
 
 ## LeviLamina renderer-access findings
 
-The current LeviLamina client headers and generated API documentation expose the following chain:
+The LeviLamina **v26.60.14 release-tag headers** (the exact dependency pinned by BedrockVR) expose the following chain:
 
 1. `dragon::platform::RenderAPI` defines `D3d11`, `D3d12`, and `D3d12rtx` values (alongside other platform APIs). This proves the API surface models these renderer types; it does not prove which one the target game selected.
 2. The global `renderDragonFrameBuilder()` returns an `mce::framebuilder::FrameBuilder*`.
@@ -20,7 +20,7 @@ The current LeviLamina client headers and generated API documentation expose the
 
 This suggests a potential route to authoritative backend identification: obtain the live bgfx renderer context and call its virtual `getRendererType()`. However, the headers inspected do not provide a clearly documented public accessor for the live `RendererContextI*`; the relevant context fields are wrapped in `TypedStorage`. BedrockVR must not guess offsets, reinterpret the storage, or dereference undocumented internals without verifying the exact pinned LeviLamina ABI and lifecycle.
 
-The current main-branch headers are useful research evidence, but they must be checked against the exact LeviLamina 26.60.14 package used by this build before any code relies on them.
+The XMake package recipe for LeviLamina 26.60.14 selects `bedrockdata v26.60.5-client.22`, matching the target Bedrock 1.26.60.5 client data. The renderer declarations listed above were also fetched from the `v26.60.14` release tag, rather than inferred only from the moving `main` branch. This closes the source-version mismatch for the inspected declarations; it does not prove that the current process exposes a safe public accessor to the live renderer context.
 
 ## Why the exact API matters
 
@@ -43,7 +43,7 @@ This does **not** create an OpenXR session, device, swapchain, or render pass, a
 
 ## Next investigation
 
-1. Inspect the exact LeviLamina 26.60.14 package headers and symbols for a supported way to retrieve the live bgfx `RendererContextI*`.
+1. Find or establish a supported way to retrieve the live bgfx `RendererContextI*` from the exact LeviLamina 26.60.14 ABI.
 2. If a supported accessor exists, call `getRendererType()` and then query the actual D3D device's adapter LUID through the documented D3D/DXGI interfaces.
 3. If no supported accessor exists, isolate any version-specific ABI inspection behind a guarded diagnostic and verify it against the exact target binary before using it. Do not treat `getSupportedRenderers()` as the active renderer.
 4. Only after the active device and API are known should BedrockVR design the OpenXR graphics binding and session creation.
@@ -59,6 +59,8 @@ A generic DXGI adapter enumeration or the presence of `d3d11.dll`/`d3d12.dll` in
 - LeviLamina, [bgfx.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/bgfx.h) — declares `s_ctx()`.
 - LeviLamina, [Context.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/Context.h) — declares renderer-context storage.
 - LeviLamina, [RendererContextI.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/RendererContextI.h) — declares `getRendererType()`.
+- LeviLamina v26.60.14, [release](https://github.com/LiteLDev/LeviLamina/releases/tag/v26.60.14) — exact pinned release used by this project.
+- LiteLDev XMake repository, [LeviLamina 26.60.14 package recipe](https://github.com/LiteLDev/xmake-repo/blob/main/packages/l/levilamina/versions/26_60_14.lua) — pins `bedrockdata v26.60.5-client.22` for the client.
 - LeviLamina, [RendererContextD3D11.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/RendererContextD3D11.h) and [RendererContextD3D12.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/RendererContextD3D12.h) — concrete context declarations and device fields.
 - Mojang, [Minecraft 1.16.200 release notes](https://feedback.minecraft.net/hc/en-us/articles/360052712132-Minecraft-1-16-200-Bedrock) — confirms RenderDragon became available on Windows.
 - Mojang, [New Render Dragon Features for Creators](https://www.minecraft.net/en-us/creator/article/new-render-dragon-features-creators) — describes the deferred rendering pipeline.

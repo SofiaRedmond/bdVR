@@ -92,6 +92,23 @@ jobs:
           }
           Get-Item $packageDll, $manifestPath | Format-Table FullName, Length
 
+      - name: Package installable BedrockVR client
+        shell: pwsh
+        run: |
+          $packageDir = Join-Path $env:GITHUB_WORKSPACE "bin\BedrockVR"
+          $packageZip = Join-Path $env:GITHUB_WORKSPACE "BedrockVR-client-windows-x64.zip"
+          Compress-Archive -Path (Join-Path $packageDir "*") -DestinationPath $packageZip -Force
+
+          $verifyDir = Join-Path $env:RUNNER_TEMP "bedrockvr-package-check"
+          Expand-Archive -Path $packageZip -DestinationPath $verifyDir -Force
+          if (-not (Test-Path (Join-Path $verifyDir "BedrockVR.dll"))) {
+            throw "Installable archive is missing BedrockVR.dll."
+          }
+          if (-not (Test-Path (Join-Path $verifyDir "manifest.json"))) {
+            throw "Installable archive is missing manifest.json."
+          }
+          Get-Item $packageZip | Format-List FullName, Length
+
       - name: Collect XMake dependency diagnostics
         if: always()
         shell: pwsh
@@ -119,6 +136,7 @@ jobs:
           name: bedrockvr-windows-x64-build
           path: |
             bin/**
+            BedrockVR-client-windows-x64.zip
             build/windows/x64/release/**
             repository-update.log
             configure.log

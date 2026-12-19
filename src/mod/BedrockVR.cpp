@@ -1,6 +1,8 @@
 #include "mod/BedrockVR.h"
 
 #include "ll/api/mod/RegisterHelper.h"
+#include "ll/api/event/EventBus.h"
+#include "ll/api/event/world/ClientLevelTickEvent.h"
 #include "mc/common/Globals.h"
 #include "mc/deps/minecraft_renderer/framebuilder/FrameBuilder.h"
 #include "mc/external/render_dragon/platform/RenderAPI.h"
@@ -128,18 +130,21 @@ void logBgfxRendererContext(char const* slot, bgfx::RendererContextI* renderer) 
     }
 }
 
-void logActiveBgfxRendererContexts() {
+bool logActiveBgfxRendererContexts() {
     // These are version-pinned LeviLamina/bgfx internals, not a stable public
     // API. Read only the declared fields from the exact 26.60.14 headers;
     // never infer offsets or retain these pointers beyond this diagnostic.
     bgfx::Context* context = bgfx::s_ctx();
     if (!context) {
         BedrockVR::getInstance().getSelf().getLogger().warn("bgfx Context is not initialized; active renderer backend is not available yet.");
-        return;
+        return false;
     }
 
-    logBgfxRendererContext("render", context->m_renderCtx);
-    logBgfxRendererContext("main", context->m_renderMain);
+    auto* renderContext = context->m_renderCtx;
+    auto* mainContext = context->m_renderMain;
+    logBgfxRendererContext("render", renderContext);
+    logBgfxRendererContext("main", mainContext);
+    return renderContext != nullptr || mainContext != nullptr;
 }
 
 } // namespace
@@ -229,7 +234,21 @@ bool BedrockVR::enable() {
     // bgfx's live renderer contexts expose the selected backend name/type.
     // This reads version-pinned fields from LeviLamina 26.60.14 and is a
     // diagnostic only; it does not take ownership of or modify the contexts.
-    logActiveBgfxRendererContexts();
+    mRendererDiagnosticsComplete = logActiveBgfxRendererContexts();
+    if (!mRendererDiagnosticsComplete) {
+        getSelf().getLogger().info("BGFX renderer context is not ready yet; will retry the read-only diagnostic on client level ticks.");
+        mRendererRetryListener = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientLevelTickEvent>(
+            [this](ll::event::ClientLevelTickEvent&) {
+                if (mRendererDiagnosticsComplete) {
+                    return;
+                }
+                if (logActiveBgfxRendererContexts()) {
+                    mRendererDiagnosticsComplete = true;
+                    getSelf().getLogger().info("BGFX renderer context diagnostic completed after renderer initialization.");
+                }
+            }
+        );
+    }
 
     // DXGI inventory helps map the OpenXR-required LUID to a local adapter.
     // It is deliberately not described as Bedrock's active renderer device.
@@ -269,6 +288,11 @@ bool BedrockVR::enable() {
 }
 
 bool BedrockVR::disable() {
+    if (mRendererRetryListener) {
+        ll::event::EventBus::getInstance().removeListener(mRendererRetryListener);
+        mRendererRetryListener.reset();
+    }
+    mRendererDiagnosticsComplete = false;
     mOpenXR.shutdown();
     getSelf().getLogger().info("BedrockVR client module disabled.");
     return true;

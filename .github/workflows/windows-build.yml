@@ -68,6 +68,15 @@ jobs:
             throw "BedrockVR build failed."
           }
 
+      - name: Verify BedrockVR output
+        shell: pwsh
+        run: |
+          $dll = Join-Path $env:GITHUB_WORKSPACE "build\windows\x64\release\BedrockVR.dll"
+          if (-not (Test-Path $dll)) {
+            throw "BedrockVR.dll was not found at the expected XMake output path."
+          }
+          Get-Item $dll | Format-List FullName, Length, LastWriteTime
+
       - name: Collect XMake dependency diagnostics
         if: always()
         shell: pwsh
@@ -95,6 +104,7 @@ jobs:
           name: bedrockvr-windows-x64-build
           path: |
             bin/**
+            build/windows/x64/release/**
             repository-update.log
             configure.log
             build.log

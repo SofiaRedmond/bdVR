@@ -9,8 +9,8 @@ option("target_type")
 option_end()
 
 -- Bedrock 1.26.60.05 client is supported by LeviLamina 26.60.x.
--- Pin LeviLamina 26.60.13 while validating the client build.
-add_requires("levilamina 26.60.13", {configs = {target_type = get_config("target_type")}})
+-- Pin LeviLamina 26.60.14 to test the newer compatible source revision.
+add_requires("levilamina 26.60.14", {configs = {target_type = get_config("target_type")}})
 add_requires("levibuildscript")
 
 if not has_config("vs_runtime") then

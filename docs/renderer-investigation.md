@@ -5,13 +5,28 @@
 - Minecraft Bedrock for Windows uses the RenderDragon renderer.
 - Mojang's release notes confirm RenderDragon arrived on Windows with Bedrock 1.16.200.
 - Public RenderDragon references describe Windows as a DirectX platform, but the sources reviewed here do not establish whether the exact target client build 1.26.60.5 creates its primary rendering device through D3D11 or D3D12.
-- Documentation confirms that RenderDragon supports deferred rendering and that Windows uses a DirectX graphics path. The reviewed official material does not identify the exact D3D API used by the target client build.
+- LeviLamina's current client headers expose RenderDragon and bgfx renderer interfaces, including D3D11 and D3D12 context types. This is a much more direct investigation path than inferring the backend from loaded DLLs.
+- The exact runtime backend and device used by the target Bedrock build are still not confirmed by this repository's own runtime telemetry.
+
+## LeviLamina renderer-access findings
+
+The current LeviLamina client headers and generated API documentation expose the following chain:
+
+1. `dragon::platform::RenderAPI` defines `D3d11`, `D3d12`, and `D3d12rtx` values (alongside other platform APIs). This proves the API surface models these renderer types; it does not prove which one the target game selected.
+2. The global `renderDragonFrameBuilder()` returns an `mce::framebuilder::FrameBuilder*`.
+3. `FrameBuilder::getSupportedRenderers()` returns a vector of supported `RenderAPI` values. The method name and return type describe supported renderers, not an authoritative selected/current renderer query.
+4. LeviLamina also exposes `bgfx::RendererContextI::getRendererType()`. The concrete `bgfx::d3d11::RendererContextD3D11` and `bgfx::d3d12::RendererContextD3D12` classes each implement this method. Their headers declare device members (`ID3D11Device*` / `ID3D12Device*`) in typed storage.
+5. `bgfx::s_ctx()` returns the bgfx `Context*`. The generated `Context` header contains `m_renderCtx` and `m_renderMain` fields, each represented as `ll::TypedStorage<..., RendererContextI*>`.
+
+This suggests a potential route to authoritative backend identification: obtain the live bgfx renderer context and call its virtual `getRendererType()`. However, the headers inspected do not provide a clearly documented public accessor for the live `RendererContextI*`; the relevant context fields are wrapped in `TypedStorage`. BedrockVR must not guess offsets, reinterpret the storage, or dereference undocumented internals without verifying the exact pinned LeviLamina ABI and lifecycle.
+
+The current main-branch headers are useful research evidence, but they must be checked against the exact LeviLamina 26.60.14 package used by this build before any code relies on them.
 
 ## Why the exact API matters
 
 OpenXR graphics binding is not selected merely because the runtime advertises an extension. For D3D11 or D3D12, the application must enable the matching OpenXR instance extension, query the runtime's graphics requirements, and provide a compatible device in the graphics binding when creating the OpenXR session.
 
-The Khronos requirements query returns an adapter LUID and minimum feature level. BedrockVR now records these values for each D3D API advertised by the runtime. They are the runtime-side requirements; they are not the Bedrock device identity.
+The Khronos requirements query returns an adapter LUID and minimum feature level. BedrockVR records these values for each D3D API advertised by the runtime. They are the runtime-side requirements; they are not the Bedrock device identity.
 
 ## Current code behavior
 
@@ -24,16 +39,27 @@ At mod enable time, BedrockVR:
 5. Logs primary-stereo view count and recommended per-view dimensions.
 6. Enumerates system DXGI adapters and compares their LUIDs with the OpenXR-required adapter LUIDs.
 
-This does **not** create an OpenXR session, device, swapchain, or render pass.
+This does **not** create an OpenXR session, device, swapchain, or render pass, and it does not yet report the active RenderDragon backend.
 
 ## Next investigation
 
-The next step is to identify the actual graphics device used by the target Bedrock process and compare its adapter LUID and API with the OpenXR runtime requirements. A generic DXGI adapter enumeration or the presence of `d3d11.dll`/`d3d12.dll` in the process is not sufficient evidence of which device RenderDragon uses.
+1. Inspect the exact LeviLamina 26.60.14 package headers and symbols for a supported way to retrieve the live bgfx `RendererContextI*`.
+2. If a supported accessor exists, call `getRendererType()` and then query the actual D3D device's adapter LUID through the documented D3D/DXGI interfaces.
+3. If no supported accessor exists, isolate any version-specific ABI inspection behind a guarded diagnostic and verify it against the exact target binary before using it. Do not treat `getSupportedRenderers()` as the active renderer.
+4. Only after the active device and API are known should BedrockVR design the OpenXR graphics binding and session creation.
 
-The DXGI inventory is only a list of system adapters. A matching LUID tells us which local adapter the OpenXR runtime requires, not which adapter RenderDragon currently uses. The investigation must use version-specific evidence from the running Bedrock client (or reliable symbols/interface metadata) before choosing a graphics binding. Do not create a second graphics device and assume it is interchangeable with the game's renderer device.
+A generic DXGI adapter enumeration or the presence of `d3d11.dll`/`d3d12.dll` in the process is not sufficient evidence of which device RenderDragon uses. Do not create a second graphics device and assume it is interchangeable with the game's renderer device.
 
 ## Sources
 
+- LeviLamina, [RenderAPI.h](https://levimc.org/LeviLamina/api/de/de6/RenderAPI_8h_source.html) — renderer API enum.
+- LeviLamina, [FrameBuilder API](https://levimc.org/LeviLamina/api/da/d9d/classmce_1_1framebuilder_1_1FrameBuilder.html) — exposes `getSupportedRenderers()`.
+- LeviLamina, [FrameBuilder.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/deps/minecraft_renderer/framebuilder/FrameBuilder.h) — client interface declaration.
+- LeviLamina, [Globals.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/common/common/mc/common/Globals.h) — declares `renderDragonFrameBuilder()`.
+- LeviLamina, [bgfx.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/bgfx.h) — declares `s_ctx()`.
+- LeviLamina, [Context.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/Context.h) — declares renderer-context storage.
+- LeviLamina, [RendererContextI.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/RendererContextI.h) — declares `getRendererType()`.
+- LeviLamina, [RendererContextD3D11.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/RendererContextD3D11.h) and [RendererContextD3D12.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/RendererContextD3D12.h) — concrete context declarations and device fields.
 - Mojang, [Minecraft 1.16.200 release notes](https://feedback.minecraft.net/hc/en-us/articles/360052712132-Minecraft-1-16-200-Bedrock) — confirms RenderDragon became available on Windows.
 - Mojang, [New Render Dragon Features for Creators](https://www.minecraft.net/en-us/creator/article/new-render-dragon-features-creators) — describes the deferred rendering pipeline.
 - Khronos, [OpenXR Specification: D3D11 and D3D12 graphics bindings](https://registry.khronos.org/OpenXR/specs/1.1/html/xrspec.html) — defines extension enablement, adapter requirements, and graphics binding structures.

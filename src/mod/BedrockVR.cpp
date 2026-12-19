@@ -33,13 +33,13 @@ const char* renderApiName(dragon::platform::RenderAPI api) noexcept {
 
 void logBgfxRendererContext(char const* slot, bgfx::RendererContextI* renderer) {
     if (!renderer) {
-        getSelf().getLogger().info("bgfx renderer context '{}': not initialized / null.", slot);
+        BedrockVR::getInstance().getSelf().getLogger().info("bgfx renderer context '{}': not initialized / null.", slot);
         return;
     }
 
     const char* rendererName = renderer->getRendererName();
     const auto rendererType = renderer->getRendererType();
-    getSelf().getLogger().info(
+    BedrockVR::getInstance().getSelf().getLogger().info(
         "bgfx renderer context '{}': backend='{}', renderer type={}.",
         slot,
         rendererName ? rendererName : "(unnamed)",
@@ -53,7 +53,7 @@ void logActiveBgfxRendererContexts() {
     // never infer offsets or retain these pointers beyond this diagnostic.
     bgfx::Context* context = bgfx::s_ctx();
     if (!context) {
-        getSelf().getLogger().warn("bgfx Context is not initialized; active renderer backend is not available yet.");
+        BedrockVR::getInstance().getSelf().getLogger().warn("bgfx Context is not initialized; active renderer backend is not available yet.");
         return;
     }
 

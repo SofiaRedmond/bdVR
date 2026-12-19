@@ -1,5 +1,10 @@
 #include "mod/BedrockVR.h"
 
+// LeviLamina rejects native mods that do not export its unified allocator marker.
+// This header must be included in exactly one translation unit.
+#define LL_MEMORY_OPERATORS
+#include "ll/api/memory/MemoryOperators.h"
+
 #include "ll/api/mod/RegisterHelper.h"
 #include "ll/api/event/EventBus.h"
 #include "ll/api/event/world/ClientLevelTickEvent.h"

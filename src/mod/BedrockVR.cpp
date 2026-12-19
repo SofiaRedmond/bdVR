@@ -1,6 +1,7 @@
 #include "mod/BedrockVR.h"
 
 #include "ll/api/mod/RegisterHelper.h"
+#include "rendering/DxgiAdapterProbe.h"
 
 namespace bedrockvr {
 
@@ -15,6 +16,37 @@ bool BedrockVR::load() {
 }
 
 bool BedrockVR::enable() {
+    const auto adapters = rendering::enumerateDxgiAdapters();
+    getSelf().getLogger().info(
+        "DXGI system adapter inventory: {} adapter(s). This does not identify Bedrock's selected renderer device.",
+        adapters.size()
+    );
+
+    for (std::size_t index = 0; index < adapters.size(); ++index) {
+        const auto& adapter = adapters[index];
+        const bool matchesOpenXrD3D11 =
+            XR_SUCCEEDED(mOpenXR.d3d11RequirementsResult())
+            && adapter.luidLow == mOpenXR.d3d11AdapterLuidLow()
+            && adapter.luidHigh == mOpenXR.d3d11AdapterLuidHigh();
+        const bool matchesOpenXrD3D12 =
+            XR_SUCCEEDED(mOpenXR.d3d12RequirementsResult())
+            && adapter.luidLow == mOpenXR.d3d12AdapterLuidLow()
+            && adapter.luidHigh == mOpenXR.d3d12AdapterLuidHigh();
+
+        getSelf().getLogger().info(
+            "DXGI adapter {}: '{}' vendor={}, device={}, LUID high={}, low={}, flags={}, OpenXR D3D11 match={}, D3D12 match={}",
+            index,
+            adapter.description,
+            adapter.vendorId,
+            adapter.deviceId,
+            adapter.luidHigh,
+            adapter.luidLow,
+            adapter.flags,
+            matchesOpenXrD3D11,
+            matchesOpenXrD3D12
+        );
+    }
+
     if (mOpenXR.initialize()) {
         getSelf().getLogger().info("OpenXR instance initialized; runtime: {}", mOpenXR.runtimeName());
         getSelf().getLogger().info("OpenXR HMD system discovered.");

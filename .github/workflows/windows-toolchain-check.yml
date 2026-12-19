@@ -7,6 +7,8 @@ on:
       - "docs/**"
       - "src/**"
       - "README.md"
+      - "xmake.lua"
+      - "lip.toml"
   pull_request:
   workflow_dispatch:
 
@@ -33,9 +35,9 @@ jobs:
             throw "Chocolatey could not install XMake and LLVM."
           }
 
-          $env:Path = "$env:ProgramFiles\LLVM\bin;$env:Path"
-          $env:Path = "$env:ProgramData\chocolatey\bin;$env:Path"
-
+          $xmakeDir = Join-Path $env:ProgramFiles "xmake"
+          $llvmDir = Join-Path $env:ProgramFiles "LLVM\bin"
+          $env:Path = "$xmakeDir;$llvmDir;$env:ProgramData\chocolatey\bin;$env:Path"
           "PATH=$env:Path" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Inspect compiler and build tools

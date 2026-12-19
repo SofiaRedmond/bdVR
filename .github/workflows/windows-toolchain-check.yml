@@ -1,0 +1,85 @@
+name: Windows toolchain check
+
+on:
+  push:
+    paths:
+      - ".github/workflows/windows-toolchain-check.yml"
+      - "docs/**"
+      - "src/**"
+      - "README.md"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-toolchain:
+    runs-on: windows-2022
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Enable MSVC build environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install XMake and LLVM
+        shell: pwsh
+        run: |
+          choco install xmake llvm --yes --no-progress
+          if ($LASTEXITCODE -ne 0) {
+            throw "Chocolatey could not install XMake and LLVM."
+          }
+
+          $env:Path = "$env:ProgramFiles\LLVM\bin;$env:Path"
+          $env:Path = "$env:ProgramData\chocolatey\bin;$env:Path"
+
+          "PATH=$env:Path" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Inspect compiler and build tools
+        shell: pwsh
+        run: |
+          $report = @()
+          $report += "BedrockVR Windows toolchain diagnostic"
+          $report += "Runner: $env:ImageOS $env:ImageVersion"
+          $report += "Architecture: $env:PROCESSOR_ARCHITECTURE"
+          $report += ""
+
+          foreach ($tool in @("git", "xmake", "clang-cl", "clang", "cl", "cmake")) {
+            $report += "===== $tool ====="
+            $command = Get-Command $tool -ErrorAction SilentlyContinue
+            if ($null -eq $command) {
+              $report += "NOT FOUND"
+            } else {
+              $report += "Path: $($command.Source)"
+              try {
+                $version = & $tool --version 2>&1 | Select-Object -First 3
+                $report += ($version | ForEach-Object { "$_" })
+              } catch {
+                $report += "Version query not available: $_"
+              }
+            }
+            $report += ""
+          }
+
+          $report | Tee-Object -FilePath toolchain-report.txt
+          if (-not (Get-Command xmake -ErrorAction SilentlyContinue)) {
+            throw "XMake is not available after installation."
+          }
+          if (-not (Get-Command clang-cl -ErrorAction SilentlyContinue)) {
+            throw "clang-cl is not available after installation."
+          }
+          if (-not (Get-Command cl -ErrorAction SilentlyContinue)) {
+            throw "MSVC cl.exe is not available. The C++ workload may be missing on the runner."
+          }
+
+      - name: Upload diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bedrockvr-windows-toolchain-report
+          path: toolchain-report.txt
+          if-no-files-found: warn
+          retention-days: 14

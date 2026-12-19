@@ -5,15 +5,18 @@
 - OpenXR SDK dependency pinned to 1.1.49 through XMake.
 - Runtime instance creation and destruction.
 - Runtime name query.
+- Runtime extension enumeration before instance creation.
+- Conditional enablement of the D3D11 and D3D12 OpenXR graphics extensions.
 - Head-mounted-display system discovery.
-- Runtime extension enumeration, including D3D11 and D3D12 availability.
+- D3D11/D3D12 runtime adapter LUID and minimum feature-level queries.
 - Primary-stereo view configuration count and recommended per-view dimensions.
 - Graceful fallback: the LeviLamina mod remains enabled if no OpenXR runtime or headset is available.
 - Native LeviLamina package generation with a validated manifest.
 
 ## Not implemented
 
-- Enabling a graphics extension for a specific Bedrock graphics device.
+- Discovery of Bedrock's actual RenderDragon graphics device and adapter.
+- Matching Bedrock's adapter with OpenXR's required adapter.
 - OpenXR session creation.
 - Direct3D graphics binding.
 - Swapchains or stereo eye rendering.

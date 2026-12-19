@@ -4,6 +4,9 @@
 #include "mc/common/Globals.h"
 #include "mc/deps/minecraft_renderer/framebuilder/FrameBuilder.h"
 #include "mc/external/render_dragon/platform/RenderAPI.h"
+#include "mc/external/bgfx/bgfx.h"
+#include "mc/external/bgfx/Context.h"
+#include "mc/external/bgfx/RendererContextI.h"
 #include "rendering/DxgiAdapterProbe.h"
 
 namespace bedrockvr {
@@ -26,6 +29,36 @@ const char* renderApiName(dragon::platform::RenderAPI api) noexcept {
     case RenderAPI::Vulkan13: return "Vulkan 1.3";
     default: return "Unknown";
     }
+}
+
+void logBgfxRendererContext(char const* slot, bgfx::RendererContextI* renderer) {
+    if (!renderer) {
+        getSelf().getLogger().info("bgfx renderer context '{}': not initialized / null.", slot);
+        return;
+    }
+
+    const char* rendererName = renderer->getRendererName();
+    const auto rendererType = renderer->getRendererType();
+    getSelf().getLogger().info(
+        "bgfx renderer context '{}': backend='{}', renderer type={}.",
+        slot,
+        rendererName ? rendererName : "(unnamed)",
+        static_cast<int>(rendererType)
+    );
+}
+
+void logActiveBgfxRendererContexts() {
+    // These are version-pinned LeviLamina/bgfx internals, not a stable public
+    // API. Read only the declared fields from the exact 26.60.14 headers;
+    // never infer offsets or retain these pointers beyond this diagnostic.
+    bgfx::Context* context = bgfx::s_ctx();
+    if (!context) {
+        getSelf().getLogger().warn("bgfx Context is not initialized; active renderer backend is not available yet.");
+        return;
+    }
+
+    logBgfxRendererContext("render", context->m_renderCtx);
+    logBgfxRendererContext("main", context->m_renderMain);
 }
 
 } // namespace
@@ -111,6 +144,11 @@ bool BedrockVR::enable() {
             "RenderDragon FrameBuilder is not available; supported renderer APIs could not be queried."
         );
     }
+
+    // bgfx's live renderer contexts expose the selected backend name/type.
+    // This reads version-pinned fields from LeviLamina 26.60.14 and is a
+    // diagnostic only; it does not take ownership of or modify the contexts.
+    logActiveBgfxRendererContexts();
 
     // DXGI inventory helps map the OpenXR-required LUID to a local adapter.
     // It is deliberately not described as Bedrock's active renderer device.

@@ -37,9 +37,9 @@ At mod enable time, BedrockVR:
 3. Discovers the HMD system.
 4. Queries the runtime-required adapter LUID and minimum feature level for each enabled D3D extension.
 5. Logs primary-stereo view count and recommended per-view dimensions.
-6. Enumerates system DXGI adapters and compares their LUIDs with the OpenXR-required adapter LUIDs.
+6. Queries `renderDragonFrameBuilder()->getSupportedRenderers()` when the public FrameBuilder pointer is available, and logs each supported RenderDragon API. This is a capability list, not proof of the selected backend.\n7. Enumerates system DXGI adapters and compares their LUIDs with the OpenXR-required adapter LUIDs.
 
-This does **not** create an OpenXR session, device, swapchain, or render pass, and it does not yet report the active RenderDragon backend.
+This does **not** create an OpenXR session, device, swapchain, or render pass, and it does not yet report the active RenderDragon backend. The newly added FrameBuilder diagnostic reports only supported renderer APIs.
 
 ## Next investigation
 

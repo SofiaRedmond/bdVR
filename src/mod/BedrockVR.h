@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ll/api/mod/NativeMod.h"
+#include "ll/api/event/ListenerBase.h"
 #include "vr/openxr/OpenXRRuntime.h"
 
 namespace bedrockvr {
@@ -20,6 +21,8 @@ public:
 private:
     ll::mod::NativeMod& mSelf;
     vr::OpenXRRuntime mOpenXR;
+    ll::event::ListenerPtr mRendererRetryListener;
+    bool mRendererDiagnosticsComplete{false};
 };
 
 } // namespace bedrockvr

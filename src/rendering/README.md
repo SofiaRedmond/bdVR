@@ -13,6 +13,7 @@ See [the renderer investigation](../../docs/renderer-investigation.md) for sourc
 - OpenXR D3D11/D3D12 runtime extension availability is detected.
 - OpenXR runtime adapter LUID and minimum feature-level requirements are queried and logged for supported APIs.
 - Recommended primary-stereo view dimensions are queried.
+- DXGI system adapters are enumerated and their LUIDs are compared with the OpenXR-required adapter LUIDs. This does not reveal Bedrock's active device.
 
 No Bedrock graphics device has been identified or acquired. No OpenXR session, graphics binding, swapchain, or stereo rendering implementation is present.
 

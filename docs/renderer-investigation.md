@@ -54,14 +54,14 @@ A generic DXGI adapter enumeration or the presence of `d3d11.dll`/`d3d12.dll` in
 
 - LeviLamina, [RenderAPI.h](https://levimc.org/LeviLamina/api/de/de6/RenderAPI_8h_source.html) — renderer API enum.
 - LeviLamina, [FrameBuilder API](https://levimc.org/LeviLamina/api/da/d9d/classmce_1_1framebuilder_1_1FrameBuilder.html) — exposes `getSupportedRenderers()`.
-- LeviLamina, [FrameBuilder.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/deps/minecraft_renderer/framebuilder/FrameBuilder.h) — client interface declaration.
-- LeviLamina, [Globals.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/common/common/mc/common/Globals.h) — declares `renderDragonFrameBuilder()`.
-- LeviLamina, [bgfx.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/bgfx.h) — declares `s_ctx()`.
-- LeviLamina, [Context.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/Context.h) — declares renderer-context storage.
-- LeviLamina, [RendererContextI.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/RendererContextI.h) — declares `getRendererType()`.
+- LeviLamina, [FrameBuilder.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/client/common/mc/deps/minecraft_renderer/framebuilder/FrameBuilder.h) — client interface declaration.
+- LeviLamina, [Globals.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/common/common/mc/common/Globals.h) — declares `renderDragonFrameBuilder()`.
+- LeviLamina, [bgfx.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/client/common/mc/external/bgfx/bgfx.h) — declares `s_ctx()`.
+- LeviLamina, [Context.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/client/common/mc/external/bgfx/Context.h) — declares renderer-context storage.
+- LeviLamina, [RendererContextI.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/client/common/mc/external/bgfx/RendererContextI.h) — declares `getRendererType()`.
 - LeviLamina v26.60.14, [release](https://github.com/LiteLDev/LeviLamina/releases/tag/v26.60.14) — exact pinned release used by this project.
-- LiteLDev XMake repository, [LeviLamina 26.60.14 package recipe](https://github.com/LiteLDev/xmake-repo/blob/main/packages/l/levilamina/versions/26_60_14.lua) — pins `bedrockdata v26.60.5-client.22` for the client.
-- LeviLamina, [RendererContextD3D11.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/RendererContextD3D11.h) and [RendererContextD3D12.h](https://github.com/LiteLDev/LeviLamina/blob/main/src/client/common/mc/external/bgfx/RendererContextD3D12.h) — concrete context declarations and device fields.
+- LiteLDev XMake repository, [LeviLamina 26.60.14 package recipe](https://github.com/LiteLDev/xmake-repo/blob/v26.60.14/packages/l/levilamina/versions/26_60_14.lua) — pins `bedrockdata v26.60.5-client.22` for the client.
+- LeviLamina, [RendererContextD3D11.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/client/common/mc/external/bgfx/RendererContextD3D11.h) and [RendererContextD3D12.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/client/common/mc/external/bgfx/RendererContextD3D12.h) — concrete context declarations and device fields.
 - Mojang, [Minecraft 1.16.200 release notes](https://feedback.minecraft.net/hc/en-us/articles/360052712132-Minecraft-1-16-200-Bedrock) — confirms RenderDragon became available on Windows.
 - Mojang, [New Render Dragon Features for Creators](https://www.minecraft.net/en-us/creator/article/new-render-dragon-features-creators) — describes the deferred rendering pipeline.
 - Khronos, [OpenXR Specification: D3D11 and D3D12 graphics bindings](https://registry.khronos.org/OpenXR/specs/1.1/html/xrspec.html) — defines extension enablement, adapter requirements, and graphics binding structures.

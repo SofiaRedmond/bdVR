@@ -51,9 +51,6 @@ jobs:
           $archive = Join-Path $env:RUNNER_TEMP "levilamina-client-release.zip"
           $report = Join-Path $env:GITHUB_WORKSPACE "levilamina-release-layout.txt"
           Invoke-WebRequest -Uri "https://github.com/LiteLDev/LeviLamina/releases/download/v26.60.14/levilamina-v26.60.14-client-release-windows-x64.zip" -OutFile $archive
-          if ($LASTEXITCODE -ne 0) {
-            throw "Failed to download the official LeviLamina client release."
-          }
           "Official LeviLamina v26.60.14 client release archive contents:" | Set-Content $report
           tar -tf $archive | Tee-Object -FilePath $report -Append
           if ($LASTEXITCODE -ne 0) {

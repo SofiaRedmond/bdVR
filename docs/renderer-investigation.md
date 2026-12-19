@@ -18,7 +18,7 @@ The LeviLamina **v26.60.14 release-tag headers** (the exact dependency pinned by
 4. LeviLamina also exposes `bgfx::RendererContextI::getRendererType()`. The concrete `bgfx::d3d11::RendererContextD3D11` and `bgfx::d3d12::RendererContextD3D12` classes each implement this method. Their headers declare device members (`ID3D11Device*` / `ID3D12Device*`) in typed storage.
 5. `bgfx::s_ctx()` returns a reference to the global bgfx `Context*`. In the pinned headers, `Context::m_renderCtx` and `Context::m_renderMain` are declared as `ll::TypedStorage<..., RendererContextI*>`; the `TypedStorage` alias resolves directly to the pointer type for scalar pointers, so the fields can be read through the declared C++ members rather than guessed offsets.
 
-The current diagnostic now calls `bgfx::s_ctx()` and, when the global context exists, reads the declared `m_renderCtx` and `m_renderMain` pointers. For each non-null pointer it calls the virtual `getRendererType()` and `getRendererName()` methods and logs the result. This provides direct evidence of the bgfx backend represented by those live context slots. These are version-pinned internal fields, not a stable supported plugin API; BedrockVR does not guess offsets, reinterpret storage, retain pointers, or modify the renderer. A later runtime test must confirm that the slots are populated at the mod's enable point and that the reported contexts correspond to RenderDragon's active device.
+The current diagnostic calls `bgfx::s_ctx()` and, when the global context exists, reads the declared `m_renderCtx` and `m_renderMain` pointers. For each non-null pointer it calls the virtual `getRendererType()` and `getRendererName()` methods and logs the result. When the backend name is exactly `Direct3D 11` or `Direct3D 12`, the current code also downcasts to the matching concrete context type declared in the pinned headers and reads its public `m_device` member. For D3D11 it queries `IDXGIDevice` and `IDXGIAdapter` to log the native adapter LUID; for D3D12 it calls `ID3D12Device::GetAdapterLuid()`. This is the first code path intended to identify the adapter behind the actual bgfx context rather than merely inventorying system adapters. These are version-pinned internal fields, not a stable supported plugin API; BedrockVR does not guess offsets, reinterpret storage, retain pointers, or modify the renderer. A runtime test must still confirm that the slots are populated at the mod's enable point and that the reported contexts correspond to RenderDragon's active device.
 
 The XMake package recipe for LeviLamina 26.60.14 selects `bedrockdata v26.60.5-client.22`, matching the target Bedrock 1.26.60.5 client data. The renderer declarations listed above were also fetched from the `v26.60.14` release tag, rather than inferred only from the moving `main` branch. This closes the source-version mismatch for the inspected declarations; it does not prove that the current process exposes a safe public accessor to the live renderer context.
 
@@ -39,16 +39,17 @@ At mod enable time, BedrockVR:
 5. Logs primary-stereo view count and recommended per-view dimensions.
 6. Queries `renderDragonFrameBuilder()->getSupportedRenderers()` when the public FrameBuilder pointer is available, and logs each supported RenderDragon API. This is a capability list, not proof of the selected backend.
 7. Queries `bgfx::s_ctx()` and logs `getRendererName()` / `getRendererType()` for its declared `m_renderCtx` and `m_renderMain` slots when non-null. This is a version-pinned diagnostic, not a stable public API.
-8. Enumerates system DXGI adapters and compares their LUIDs with the OpenXR-required adapter LUIDs.
+8. For exact D3D11/D3D12 backend names, reads the matching concrete context's declared native device pointer and logs the device's adapter LUID.
+9. Enumerates system DXGI adapters and compares their LUIDs with the OpenXR-required adapter LUIDs.
 
 This does **not** create an OpenXR session, device, swapchain, or render pass. The bgfx diagnostic reports backend names/types from available context slots, but the exact native D3D device and adapter LUID have not yet been retrieved.
 
 ## Next investigation
 
 1. Build and run the new backend diagnostic against the exact Bedrock/LeviLamina target; confirm which context slots are non-null and what names/types they report.
-2. For the confirmed D3D backend, identify a safe way to obtain its native device pointer and query `IDXGIDevice::GetAdapter()` / adapter LUID without taking ownership of or mutating the game's renderer.
-3. Validate the reported adapter LUID against the OpenXR runtime requirement.
-4. Only after the active device and API are verified should BedrockVR design the OpenXR graphics binding and session creation.
+2. Build and run the native-device diagnostic; confirm the exact backend, non-null device pointer, and reported adapter LUID for the live Bedrock process.
+3. Validate the reported adapter LUID against the OpenXR runtime requirement. For D3D12, a future OpenXR binding will also need a compatible command queue created for that same device; the current diagnostic does not create one.
+4. Only after runtime validation should BedrockVR create the OpenXR graphics binding, session, and swapchains.
 
 A generic DXGI adapter enumeration or the presence of `d3d11.dll`/`d3d12.dll` in the process is not sufficient evidence of which device RenderDragon uses. Do not create a second graphics device and assume it is interchangeable with the game's renderer device.
 

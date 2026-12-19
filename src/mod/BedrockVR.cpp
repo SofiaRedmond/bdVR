@@ -16,6 +16,58 @@ bool BedrockVR::load() {
 }
 
 bool BedrockVR::enable() {
+    if (mOpenXR.initialize()) {
+        getSelf().getLogger().info("OpenXR instance initialized; runtime: {}", mOpenXR.runtimeName());
+        getSelf().getLogger().info("OpenXR HMD system discovered.");
+        getSelf().getLogger().info(
+            "OpenXR graphics extensions enabled: D3D11={}, D3D12={}",
+            mOpenXR.supportsD3D11(),
+            mOpenXR.supportsD3D12()
+        );
+        getSelf().getLogger().info(
+            "OpenXR primary-stereo views: count={}, recommended size={}x{} per view",
+            mOpenXR.viewCount(),
+            mOpenXR.recommendedWidth(),
+            mOpenXR.recommendedHeight()
+        );
+
+        if (XR_SUCCEEDED(mOpenXR.d3d11RequirementsResult())) {
+            getSelf().getLogger().info(
+                "OpenXR D3D11 adapter requirement: LUID high={}, low={}, minimum feature level={}",
+                mOpenXR.d3d11AdapterLuidHigh(),
+                mOpenXR.d3d11AdapterLuidLow(),
+                mOpenXR.d3d11MinFeatureLevel()
+            );
+        } else if (mOpenXR.supportsD3D11()) {
+            getSelf().getLogger().warn(
+                "OpenXR D3D11 adapter requirements query failed: {}",
+                static_cast<int>(mOpenXR.d3d11RequirementsResult())
+            );
+        }
+
+        if (XR_SUCCEEDED(mOpenXR.d3d12RequirementsResult())) {
+            getSelf().getLogger().info(
+                "OpenXR D3D12 adapter requirement: LUID high={}, low={}, minimum feature level={}",
+                mOpenXR.d3d12AdapterLuidHigh(),
+                mOpenXR.d3d12AdapterLuidLow(),
+                mOpenXR.d3d12MinFeatureLevel()
+            );
+        } else if (mOpenXR.supportsD3D12()) {
+            getSelf().getLogger().warn(
+                "OpenXR D3D12 adapter requirements query failed: {}",
+                static_cast<int>(mOpenXR.d3d12RequirementsResult())
+            );
+        }
+    } else {
+        getSelf().getLogger().warn(
+            "OpenXR initialization or HMD discovery failed (result: {}). "
+            "BedrockVR will remain enabled without VR until an OpenXR runtime is available.",
+            static_cast<int>(mOpenXR.lastResult())
+        );
+    }
+
+    // DXGI inventory helps map the OpenXR-required LUID to a local adapter.
+    // It is deliberately not described as Bedrock's active renderer device.
     const auto adapters = rendering::enumerateDxgiAdapters();
     getSelf().getLogger().info(
         "DXGI system adapter inventory: {} adapter(s). This does not identify Bedrock's selected renderer device.",
@@ -44,56 +96,6 @@ bool BedrockVR::enable() {
             adapter.flags,
             matchesOpenXrD3D11,
             matchesOpenXrD3D12
-        );
-    }
-
-    if (mOpenXR.initialize()) {
-        getSelf().getLogger().info("OpenXR instance initialized; runtime: {}", mOpenXR.runtimeName());
-        getSelf().getLogger().info("OpenXR HMD system discovered.");
-        getSelf().getLogger().info(
-            "OpenXR graphics extensions: D3D11={}, D3D12={}",
-            mOpenXR.supportsD3D11(),
-            mOpenXR.supportsD3D12()
-        );
-        getSelf().getLogger().info(
-            "OpenXR primary-stereo views: count={}, recommended size={}x{} per view",
-            mOpenXR.viewCount(),
-            mOpenXR.recommendedWidth(),
-            mOpenXR.recommendedHeight()
-        );
-
-        if (XR_SUCCEEDED(mOpenXR.d3d11RequirementsResult())) {
-            getSelf().getLogger().info(
-                "OpenXR D3D11 adapter requirement: LUID high={}, low={}, minimum feature level={}",
-                mOpenXR.d3d11AdapterLuidHigh(),
-                mOpenXR.d3d11AdapterLuidLow(),
-                mOpenXR.d3d11MinFeatureLevel()
-            );
-        } else if (mOpenXR.supportsD3D11()) {
-            getSelf().getLogger().warn(
-                "OpenXR D3D11 extension is enabled, but adapter requirements query failed: {}",
-                static_cast<int>(mOpenXR.d3d11RequirementsResult())
-            );
-        }
-
-        if (XR_SUCCEEDED(mOpenXR.d3d12RequirementsResult())) {
-            getSelf().getLogger().info(
-                "OpenXR D3D12 adapter requirement: LUID high={}, low={}, minimum feature level={}",
-                mOpenXR.d3d12AdapterLuidHigh(),
-                mOpenXR.d3d12AdapterLuidLow(),
-                mOpenXR.d3d12MinFeatureLevel()
-            );
-        } else if (mOpenXR.supportsD3D12()) {
-            getSelf().getLogger().warn(
-                "OpenXR D3D12 extension is enabled, but adapter requirements query failed: {}",
-                static_cast<int>(mOpenXR.d3d12RequirementsResult())
-            );
-        }
-    } else {
-        getSelf().getLogger().warn(
-            "OpenXR initialization or HMD discovery failed (result: {}). "
-            "BedrockVR will remain enabled without VR until an OpenXR runtime is available.",
-            static_cast<int>(mOpenXR.lastResult())
         );
     }
 

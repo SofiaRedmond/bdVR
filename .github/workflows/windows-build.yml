@@ -77,6 +77,21 @@ jobs:
           }
           Get-Item $dll | Format-List FullName, Length, LastWriteTime
 
+          $packageDir = Join-Path $env:GITHUB_WORKSPACE "bin\BedrockVR"
+          $packageDll = Join-Path $packageDir "BedrockVR.dll"
+          $manifestPath = Join-Path $packageDir "manifest.json"
+          if (-not (Test-Path $packageDll)) {
+            throw "LeviLamina package DLL was not generated in bin\BedrockVR."
+          }
+          if (-not (Test-Path $manifestPath)) {
+            throw "LeviLamina manifest.json was not generated in bin\BedrockVR."
+          }
+          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          if ($manifest.name -ne "BedrockVR" -or $manifest.entry -ne "BedrockVR.dll" -or $manifest.type -ne "native" -or $manifest.platform -ne "client") {
+            throw "Generated LeviLamina manifest has unexpected values."
+          }
+          Get-Item $packageDll, $manifestPath | Format-Table FullName, Length
+
       - name: Collect XMake dependency diagnostics
         if: always()
         shell: pwsh

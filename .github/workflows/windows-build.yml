@@ -55,24 +55,21 @@ jobs:
             throw "XMake configuration failed."
           }
 
-      - name: Collect XMake dependency diagnostics
-        if: failure()
+      - name: Inspect LeviLamina package layout
         shell: pwsh
         run: |
-          $root = Join-Path $env:LOCALAPPDATA ".xmake\cache\packages"
-          $dest = Join-Path $env:GITHUB_WORKSPACE "xmake-diagnostics"
-          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $root = Join-Path $env:LOCALAPPDATA ".xmake"
+          $report = Join-Path $env:GITHUB_WORKSPACE "package-layout.txt"
+          "Searching XMake package storage: $root" | Tee-Object -FilePath $report
           if (Test-Path $root) {
-            Get-ChildItem -Path $root -Filter "install.txt" -Recurse -ErrorAction SilentlyContinue |
-              ForEach-Object {
-                $safeName = ($_.FullName.Substring($root.Length).TrimStart("\","/") -replace '[\\/:*?"<>|]', '_')
-                Copy-Item $_.FullName (Join-Path $dest $safeName) -Force
-              }
+            Get-ChildItem -Path $root -Filter "NativeMod.h" -Recurse -ErrorAction SilentlyContinue |
+              ForEach-Object { "HEADER: $($_.FullName)" | Tee-Object -FilePath $report -Append }
+            Get-ChildItem -Path $root -Directory -Recurse -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match "levilamina" -and $_.Name -in @("include", "installdir", "packages") } |
+              Select-Object -ExpandProperty FullName |
+              ForEach-Object { "PACKAGE_DIR: $_" | Tee-Object -FilePath $report -Append }
           }
-          Get-ChildItem -Path $dest -File | ForEach-Object {
-            Write-Host "===== $($_.Name) ====="
-            Get-Content $_.FullName -Tail 250
-          }
+          Get-Content $report
 
       - name: Build BedrockVR
         shell: pwsh
@@ -82,6 +79,25 @@ jobs:
           & $xmake -vD 2>&1 | Tee-Object -FilePath build.log
           if ($LASTEXITCODE -ne 0) {
             throw "BedrockVR compilation failed."
+          }
+
+      - name: Collect XMake dependency diagnostics
+        if: always()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA ".xmake\\cache\\packages"
+          $dest = Join-Path $env:GITHUB_WORKSPACE "xmake-diagnostics"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          if (Test-Path $root) {
+            Get-ChildItem -Path $root -Filter "install.txt" -Recurse -ErrorAction SilentlyContinue |
+              ForEach-Object {
+                $safeName = ($_.FullName.Substring($root.Length).TrimStart("\\","/") -replace '[\\\\/:*?"<>|]', '_')
+                Copy-Item $_.FullName (Join-Path $dest $safeName) -Force
+              }
+          }
+          Get-ChildItem -Path $dest -File | ForEach-Object {
+            Write-Host "===== $($_.Name) ====="
+            Get-Content $_.FullName -Tail 250
           }
 
       - name: Upload build output and logs

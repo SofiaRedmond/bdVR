@@ -1,7 +1,7 @@
 package("levilamina")
     add_urls("https://github.com/LiteLDev/LeviLamina.git")
     add_versionfiles("versions/versions.txt")
-    add_patches("26.60.14", path.join(os.scriptdir(), "patches/26.60.14/fix-commandregistry-complete.patch"), "3f21eea9857bfa78899343d834bc02ad52e9b4d0714408460f1f2bbab0438002")
+    add_patches("26.60.14", path.join(os.scriptdir(), "patches/26.60.14/fix-commandregistry-complete.patch"), "431142a45ff99e74ecd07a5f5c0892820579227b6ac6d615928a1ba3df81b217")
 
     add_defines("ENTT_PACKED_PAGE=128", "ENTT_SPARSE_PAGE=4096", "ENTT_NO_MIXIN")
     add_configs("target_type", {default = "server", values = {"server", "client"}})

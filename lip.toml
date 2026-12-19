@@ -12,7 +12,7 @@ side = "client"
 platform = "win-x64"
 
 [variants."".deps]
-# LeviLamina 26.60.8+ uses the lip.toml client variant.
+# The client variant uses the published LeviLamina 26.60.x client package.
 # The supported game client is Minecraft Bedrock 1.26.60.5.
 "github.com/LiteLDev/LeviLamina" = ">26.60.6 <26.61.0"
 

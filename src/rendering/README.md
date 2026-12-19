@@ -4,8 +4,6 @@
 
 The target Windows client uses RenderDragon. Mojang confirmed its arrival on Windows in Bedrock 1.16.200. Public references identify DirectX as the Windows graphics family, but the exact D3D API used by the selected client build 1.26.60.5 has not yet been verified.
 
-Vibrant Visuals' Windows deferred-rendering path has a Direct3D 12 Feature Level 12_1 requirement. This is not proof that the baseline renderer uses D3D12 in every graphics mode.
-
 See [the renderer investigation](../../docs/renderer-investigation.md) for source links and evidence boundaries.
 
 ## Current status

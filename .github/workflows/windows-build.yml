@@ -1,0 +1,66 @@
+name: BedrockVR Windows client build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-client:
+    runs-on: windows-2022
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Enable MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install XMake and LLVM
+        shell: pwsh
+        run: |
+          choco install xmake llvm --yes --no-progress
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to install XMake and LLVM."
+          }
+
+      - name: Report toolchain versions
+        shell: pwsh
+        run: |
+          git --version
+          xmake --version
+          clang-cl --version
+          cl
+
+      - name: Configure BedrockVR for Minecraft 1.26.60 client
+        shell: pwsh
+        run: |
+          xmake f -y -p windows -a x64 -m release --target_type=client 2>&1 | Tee-Object -FilePath configure.log
+          if ($LASTEXITCODE -ne 0) {
+            throw "XMake configuration failed."
+          }
+
+      - name: Build BedrockVR
+        shell: pwsh
+        run: |
+          xmake -vD 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) {
+            throw "BedrockVR compilation failed."
+          }
+
+      - name: Upload build output and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bedrockvr-windows-x64-build
+          path: |
+            bin/**
+            configure.log
+            build.log
+          if-no-files-found: warn
+          retention-days: 14

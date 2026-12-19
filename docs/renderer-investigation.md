@@ -5,7 +5,7 @@
 - Minecraft Bedrock for Windows uses the RenderDragon renderer.
 - Mojang's release notes confirm RenderDragon arrived on Windows with Bedrock 1.16.200.
 - Public RenderDragon references describe Windows as a DirectX platform, but the sources reviewed here do not establish whether the exact target client build 1.26.60.5 creates its primary rendering device through D3D11 or D3D12.
-- Mojang's Vibrant Visuals documentation specifies Direct3D 12 Feature Level 12_1 for the Windows deferred-rendering path. That requirement applies to that graphics mode and must not be generalized into proof that every Bedrock rendering path uses D3D12.
+- Documentation confirms that RenderDragon supports deferred rendering and that Windows uses a DirectX graphics path. The reviewed official material does not identify the exact D3D API used by the target client build.
 
 ## Why the exact API matters
 
@@ -36,5 +36,4 @@ The DXGI inventory is only a list of system adapters. A matching LUID tells us w
 
 - Mojang, [Minecraft 1.16.200 release notes](https://feedback.minecraft.net/hc/en-us/articles/360052712132-Minecraft-1-16-200-Bedrock) — confirms RenderDragon became available on Windows.
 - Mojang, [New Render Dragon Features for Creators](https://www.minecraft.net/en-us/creator/article/new-render-dragon-features-creators) — describes the deferred rendering pipeline.
-- Microsoft Minecraft Creator Docs, [Enabling Deferred Technical Preview](https://learn.microsoft.com/en-us/minecraft/creator/documents/vibrantvisuals/enablingdeferredtechnicalpreview) — documents the Windows Direct3D 12 Feature Level 12_1 requirement for that mode.
 - Khronos, [OpenXR Specification: D3D11 and D3D12 graphics bindings](https://registry.khronos.org/OpenXR/specs/1.1/html/xrspec.html) — defines extension enablement, adapter requirements, and graphics binding structures.

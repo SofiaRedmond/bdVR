@@ -7,6 +7,13 @@
 #include "mc/external/bgfx/bgfx.h"
 #include "mc/external/bgfx/Context.h"
 #include "mc/external/bgfx/RendererContextI.h"
+#include "mc/external/bgfx/RendererContextD3D11.h"
+#include "mc/external/bgfx/RendererContextD3D12.h"
+
+#include <d3d11.h>
+#include <d3d12.h>
+#include <dxgi.h>
+#include <cstring>
 #include "rendering/DxgiAdapterProbe.h"
 
 namespace bedrockvr {
@@ -31,6 +38,75 @@ const char* renderApiName(dragon::platform::RenderAPI api) noexcept {
     }
 }
 
+void logNativeRendererAdapter(char const* slot, bgfx::RendererContextI* renderer, char const* rendererName) {
+    auto& logger = BedrockVR::getInstance().getSelf().getLogger();
+
+    // The pinned LeviLamina headers expose these concrete context classes
+    // and their device members. Downcast only after the virtual backend name
+    // identifies the corresponding BGFX implementation.
+    if (std::strcmp(rendererName, "Direct3D 11") == 0) {
+        auto* context = static_cast<bgfx::d3d11::RendererContextD3D11*>(renderer);
+        ID3D11Device* device = context->m_device;
+        if (!device) {
+            logger.warn("bgfx renderer context '{}': D3D11 device pointer is null.", slot);
+            return;
+        }
+
+        IDXGIDevice* dxgiDevice = nullptr;
+        HRESULT hr = device->QueryInterface(IID_PPV_ARGS(&dxgiDevice));
+        if (FAILED(hr) || !dxgiDevice) {
+            logger.warn("bgfx renderer context '{}': QueryInterface(IDXGIDevice) failed: 0x{:08X}.", slot, static_cast<unsigned int>(hr));
+            return;
+        }
+
+        IDXGIAdapter* adapter = nullptr;
+        hr = dxgiDevice->GetAdapter(&adapter);
+        dxgiDevice->Release();
+        if (FAILED(hr) || !adapter) {
+            logger.warn("bgfx renderer context '{}': GetAdapter failed: 0x{:08X}.", slot, static_cast<unsigned int>(hr));
+            return;
+        }
+
+        DXGI_ADAPTER_DESC description{};
+        hr = adapter->GetDesc(&description);
+        adapter->Release();
+        if (FAILED(hr)) {
+            logger.warn("bgfx renderer context '{}': GetDesc failed: 0x{:08X}.", slot, static_cast<unsigned int>(hr));
+            return;
+        }
+
+        logger.info(
+            "bgfx renderer context '{}': native D3D11 adapter LUID high={}, low={}, vendor={}, device={}.",
+            slot,
+            static_cast<unsigned int>(description.AdapterLuid.HighPart),
+            description.AdapterLuid.LowPart,
+            description.VendorId,
+            description.DeviceId
+        );
+        return;
+    }
+
+    if (std::strcmp(rendererName, "Direct3D 12") == 0) {
+        auto* context = static_cast<bgfx::d3d12::RendererContextD3D12*>(renderer);
+        ID3D12Device* device = context->m_device;
+        if (!device) {
+            logger.warn("bgfx renderer context '{}': D3D12 device pointer is null.", slot);
+            return;
+        }
+
+        const LUID adapterLuid = device->GetAdapterLuid();
+        logger.info(
+            "bgfx renderer context '{}': native D3D12 adapter LUID high={}, low={}.",
+            slot,
+            static_cast<unsigned int>(adapterLuid.HighPart),
+            adapterLuid.LowPart
+        );
+        return;
+    }
+
+    logger.info("bgfx renderer context '{}': native adapter query not implemented for backend '{}'.", slot, rendererName);
+}
+
 void logBgfxRendererContext(char const* slot, bgfx::RendererContextI* renderer) {
     if (!renderer) {
         BedrockVR::getInstance().getSelf().getLogger().info("bgfx renderer context '{}': not initialized / null.", slot);
@@ -45,6 +121,10 @@ void logBgfxRendererContext(char const* slot, bgfx::RendererContextI* renderer) 
         rendererName ? rendererName : "(unnamed)",
         static_cast<int>(rendererType)
     );
+
+    if (rendererName) {
+        logNativeRendererAdapter(slot, renderer, rendererName);
+    }
 }
 
 void logActiveBgfxRendererContexts() {

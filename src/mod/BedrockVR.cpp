@@ -1,9 +1,34 @@
 #include "mod/BedrockVR.h"
 
 #include "ll/api/mod/RegisterHelper.h"
+#include "mc/common/Globals.h"
+#include "mc/deps/minecraft_renderer/framebuilder/FrameBuilder.h"
+#include "mc/external/render_dragon/platform/RenderAPI.h"
 #include "rendering/DxgiAdapterProbe.h"
 
 namespace bedrockvr {
+namespace {
+
+const char* renderApiName(dragon::platform::RenderAPI api) noexcept {
+    using dragon::platform::RenderAPI;
+    switch (api) {
+    case RenderAPI::Default: return "Default";
+    case RenderAPI::D3d11: return "D3D11";
+    case RenderAPI::D3d12: return "D3D12";
+    case RenderAPI::D3d12rtx: return "D3D12-RTX";
+    case RenderAPI::Gnm: return "GNM";
+    case RenderAPI::Agc: return "AGC";
+    case RenderAPI::Metal: return "Metal";
+    case RenderAPI::Noop: return "Noop";
+    case RenderAPI::OpenGL: return "OpenGL";
+    case RenderAPI::OpenGLES: return "OpenGL ES";
+    case RenderAPI::Vulkan: return "Vulkan";
+    case RenderAPI::Vulkan13: return "Vulkan 1.3";
+    default: return "Unknown";
+    }
+}
+
+} // namespace
 
 BedrockVR& BedrockVR::getInstance() {
     static BedrockVR instance;
@@ -63,6 +88,27 @@ bool BedrockVR::enable() {
             "OpenXR initialization or HMD discovery failed (result: {}). "
             "BedrockVR will remain enabled without VR until an OpenXR runtime is available.",
             static_cast<int>(mOpenXR.lastResult())
+        );
+    }
+
+    // The public FrameBuilder API reports renderer backends supported by
+    // RenderDragon. This is not the same as the backend selected for this run.
+    if (auto* frameBuilder = renderDragonFrameBuilder()) {
+        const auto supportedRenderers = frameBuilder->getSupportedRenderers();
+        getSelf().getLogger().info(
+            "RenderDragon reports {} supported renderer API(s); this list does not identify the active backend.",
+            supportedRenderers.size()
+        );
+        for (const auto api : supportedRenderers) {
+            getSelf().getLogger().info(
+                "RenderDragon supported renderer API: {} (enum={})",
+                renderApiName(api),
+                static_cast<unsigned int>(api)
+            );
+        }
+    } else {
+        getSelf().getLogger().warn(
+            "RenderDragon FrameBuilder is not available; supported renderer APIs could not be queried."
         );
     }
 

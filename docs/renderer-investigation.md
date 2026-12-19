@@ -37,16 +37,18 @@ At mod enable time, BedrockVR:
 3. Discovers the HMD system.
 4. Queries the runtime-required adapter LUID and minimum feature level for each enabled D3D extension.
 5. Logs primary-stereo view count and recommended per-view dimensions.
-6. Queries `renderDragonFrameBuilder()->getSupportedRenderers()` when the public FrameBuilder pointer is available, and logs each supported RenderDragon API. This is a capability list, not proof of the selected backend.\n7. Enumerates system DXGI adapters and compares their LUIDs with the OpenXR-required adapter LUIDs.
+6. Queries `renderDragonFrameBuilder()->getSupportedRenderers()` when the public FrameBuilder pointer is available, and logs each supported RenderDragon API. This is a capability list, not proof of the selected backend.
+7. Queries `bgfx::s_ctx()` and logs `getRendererName()` / `getRendererType()` for its declared `m_renderCtx` and `m_renderMain` slots when non-null. This is a version-pinned diagnostic, not a stable public API.
+8. Enumerates system DXGI adapters and compares their LUIDs with the OpenXR-required adapter LUIDs.
 
 This does **not** create an OpenXR session, device, swapchain, or render pass. The bgfx diagnostic reports backend names/types from available context slots, but the exact native D3D device and adapter LUID have not yet been retrieved.
 
 ## Next investigation
 
-1. Find or establish a supported way to retrieve the live bgfx `RendererContextI*` from the exact LeviLamina 26.60.14 ABI.
-2. If a supported accessor exists, call `getRendererType()` and then query the actual D3D device's adapter LUID through the documented D3D/DXGI interfaces.
-3. If no supported accessor exists, isolate any version-specific ABI inspection behind a guarded diagnostic and verify it against the exact target binary before using it. Do not treat `getSupportedRenderers()` as the active renderer.
-4. Only after the active device and API are known should BedrockVR design the OpenXR graphics binding and session creation.
+1. Build and run the new backend diagnostic against the exact Bedrock/LeviLamina target; confirm which context slots are non-null and what names/types they report.
+2. For the confirmed D3D backend, identify a safe way to obtain its native device pointer and query `IDXGIDevice::GetAdapter()` / adapter LUID without taking ownership of or mutating the game's renderer.
+3. Validate the reported adapter LUID against the OpenXR runtime requirement.
+4. Only after the active device and API are verified should BedrockVR design the OpenXR graphics binding and session creation.
 
 A generic DXGI adapter enumeration or the presence of `d3d11.dll`/`d3d12.dll` in the process is not sufficient evidence of which device RenderDragon uses. Do not create a second graphics device and assume it is interchangeable with the game's renderer device.
 

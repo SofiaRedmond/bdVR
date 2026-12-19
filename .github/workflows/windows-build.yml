@@ -55,6 +55,25 @@ jobs:
             throw "XMake configuration failed."
           }
 
+      - name: Collect XMake dependency diagnostics
+        if: failure()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA ".xmake\cache\packages"
+          $dest = Join-Path $env:GITHUB_WORKSPACE "xmake-diagnostics"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          if (Test-Path $root) {
+            Get-ChildItem -Path $root -Filter "install.txt" -Recurse -ErrorAction SilentlyContinue |
+              ForEach-Object {
+                $safeName = ($_.FullName.Substring($root.Length).TrimStart("\","/") -replace '[\\/:*?"<>|]', '_')
+                Copy-Item $_.FullName (Join-Path $dest $safeName) -Force
+              }
+          }
+          Get-ChildItem -Path $dest -File | ForEach-Object {
+            Write-Host "===== $($_.Name) ====="
+            Get-Content $_.FullName -Tail 250
+          }
+
       - name: Build BedrockVR
         shell: pwsh
         run: |
@@ -74,5 +93,6 @@ jobs:
             bin/**
             configure.log
             build.log
+            xmake-diagnostics/**
           if-no-files-found: warn
           retention-days: 14

@@ -39,6 +39,7 @@ target("BedrockVR")
             {tools = {"clang_cl"}}
         )
         set_toolchains("clang-cl")
+        add_syslinks("dxgi")
     end
     add_packages("levilamina", "openxr")
     set_kind("shared")

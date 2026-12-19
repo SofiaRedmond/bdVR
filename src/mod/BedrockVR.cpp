@@ -11,22 +11,21 @@ BedrockVR& BedrockVR::getInstance() {
 
 bool BedrockVR::load() {
     getSelf().getLogger().info("BedrockVR scaffold loaded.");
+    return true;
+}
 
+bool BedrockVR::enable() {
     if (mOpenXR.initialize()) {
         getSelf().getLogger().info("OpenXR instance initialized; runtime: {}", mOpenXR.runtimeName());
         getSelf().getLogger().info("OpenXR HMD system discovered.");
     } else {
         getSelf().getLogger().warn(
             "OpenXR initialization or HMD discovery failed (result: {}). "
-            "BedrockVR will remain loaded without VR until an OpenXR runtime is available.",
+            "BedrockVR will remain enabled without VR until an OpenXR runtime is available.",
             static_cast<int>(mOpenXR.lastResult())
         );
     }
 
-    return true;
-}
-
-bool BedrockVR::enable() {
     getSelf().getLogger().info("BedrockVR experimental client module enabled.");
     return true;
 }

@@ -6,10 +6,14 @@
 - Runtime instance creation and destruction.
 - Runtime name query.
 - Head-mounted-display system discovery.
-- Graceful fallback: the LeviLamina mod remains loaded if no OpenXR runtime or headset is available.
+- Runtime extension enumeration, including D3D11 and D3D12 availability.
+- Primary-stereo view configuration count and recommended per-view dimensions.
+- Graceful fallback: the LeviLamina mod remains enabled if no OpenXR runtime or headset is available.
+- Native LeviLamina package generation with a validated manifest.
 
 ## Not implemented
 
+- Enabling a graphics extension for a specific Bedrock graphics device.
 - OpenXR session creation.
 - Direct3D graphics binding.
 - Swapchains or stereo eye rendering.
@@ -20,4 +24,4 @@
 
 Initial target: Minecraft Bedrock Windows client 1.26.60.5, LeviLamina 26.60.x, Windows x64, Meta Quest 3/3S through a PC OpenXR runtime.
 
-The CI build verifies compilation and packaging only. Actual runtime detection must be tested on a Windows machine with a configured OpenXR runtime and connected headset.
+The CI build verifies compilation and package structure only. Actual runtime discovery must be tested on a Windows machine with a configured OpenXR runtime and connected headset.

@@ -22,6 +22,7 @@ At mod enable time, BedrockVR:
 3. Discovers the HMD system.
 4. Queries the runtime-required adapter LUID and minimum feature level for each enabled D3D extension.
 5. Logs primary-stereo view count and recommended per-view dimensions.
+6. Enumerates system DXGI adapters and compares their LUIDs with the OpenXR-required adapter LUIDs.
 
 This does **not** create an OpenXR session, device, swapchain, or render pass.
 
@@ -29,7 +30,7 @@ This does **not** create an OpenXR session, device, swapchain, or render pass.
 
 The next step is to identify the actual graphics device used by the target Bedrock process and compare its adapter LUID and API with the OpenXR runtime requirements. A generic DXGI adapter enumeration or the presence of `d3d11.dll`/`d3d12.dll` in the process is not sufficient evidence of which device RenderDragon uses.
 
-The investigation must use version-specific evidence from the running Bedrock client (or reliable symbols/interface metadata) before choosing a graphics binding. Do not create a second graphics device and assume it is interchangeable with the game's renderer device.
+The DXGI inventory is only a list of system adapters. A matching LUID tells us which local adapter the OpenXR runtime requires, not which adapter RenderDragon currently uses. The investigation must use version-specific evidence from the running Bedrock client (or reliable symbols/interface metadata) before choosing a graphics binding. Do not create a second graphics device and assume it is interchangeable with the game's renderer device.
 
 ## Sources
 

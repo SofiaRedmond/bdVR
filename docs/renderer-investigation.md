@@ -16,9 +16,9 @@ The LeviLamina **v26.60.14 release-tag headers** (the exact dependency pinned by
 2. The global `renderDragonFrameBuilder()` returns an `mce::framebuilder::FrameBuilder*`.
 3. `FrameBuilder::getSupportedRenderers()` returns a vector of supported `RenderAPI` values. The method name and return type describe supported renderers, not an authoritative selected/current renderer query.
 4. LeviLamina also exposes `bgfx::RendererContextI::getRendererType()`. The concrete `bgfx::d3d11::RendererContextD3D11` and `bgfx::d3d12::RendererContextD3D12` classes each implement this method. Their headers declare device members (`ID3D11Device*` / `ID3D12Device*`) in typed storage.
-5. `bgfx::s_ctx()` returns the bgfx `Context*`. The generated `Context` header contains `m_renderCtx` and `m_renderMain` fields, each represented as `ll::TypedStorage<..., RendererContextI*>`.
+5. `bgfx::s_ctx()` returns a reference to the global bgfx `Context*`. In the pinned headers, `Context::m_renderCtx` and `Context::m_renderMain` are declared as `ll::TypedStorage<..., RendererContextI*>`; the `TypedStorage` alias resolves directly to the pointer type for scalar pointers, so the fields can be read through the declared C++ members rather than guessed offsets.
 
-This suggests a potential route to authoritative backend identification: obtain the live bgfx renderer context and call its virtual `getRendererType()`. However, the headers inspected do not provide a clearly documented public accessor for the live `RendererContextI*`; the relevant context fields are wrapped in `TypedStorage`. BedrockVR must not guess offsets, reinterpret the storage, or dereference undocumented internals without verifying the exact pinned LeviLamina ABI and lifecycle.
+The current diagnostic now calls `bgfx::s_ctx()` and, when the global context exists, reads the declared `m_renderCtx` and `m_renderMain` pointers. For each non-null pointer it calls the virtual `getRendererType()` and `getRendererName()` methods and logs the result. This provides direct evidence of the bgfx backend represented by those live context slots. These are version-pinned internal fields, not a stable supported plugin API; BedrockVR does not guess offsets, reinterpret storage, retain pointers, or modify the renderer. A later runtime test must confirm that the slots are populated at the mod's enable point and that the reported contexts correspond to RenderDragon's active device.
 
 The XMake package recipe for LeviLamina 26.60.14 selects `bedrockdata v26.60.5-client.22`, matching the target Bedrock 1.26.60.5 client data. The renderer declarations listed above were also fetched from the `v26.60.14` release tag, rather than inferred only from the moving `main` branch. This closes the source-version mismatch for the inspected declarations; it does not prove that the current process exposes a safe public accessor to the live renderer context.
 
@@ -39,7 +39,7 @@ At mod enable time, BedrockVR:
 5. Logs primary-stereo view count and recommended per-view dimensions.
 6. Queries `renderDragonFrameBuilder()->getSupportedRenderers()` when the public FrameBuilder pointer is available, and logs each supported RenderDragon API. This is a capability list, not proof of the selected backend.\n7. Enumerates system DXGI adapters and compares their LUIDs with the OpenXR-required adapter LUIDs.
 
-This does **not** create an OpenXR session, device, swapchain, or render pass, and it does not yet report the active RenderDragon backend. The newly added FrameBuilder diagnostic reports only supported renderer APIs.
+This does **not** create an OpenXR session, device, swapchain, or render pass, and it does not create an OpenXR session or render VR. The bgfx diagnostic now reports the backend names/types from available context slots, but the exact native D3D device and adapter LUID have not yet been retrieved.
 
 ## Next investigation
 
@@ -60,7 +60,7 @@ A generic DXGI adapter enumeration or the presence of `d3d11.dll`/`d3d12.dll` in
 - LeviLamina, [Context.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/client/common/mc/external/bgfx/Context.h) — declares renderer-context storage.
 - LeviLamina, [RendererContextI.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/client/common/mc/external/bgfx/RendererContextI.h) — declares `getRendererType()`.
 - LeviLamina v26.60.14, [release](https://github.com/LiteLDev/LeviLamina/releases/tag/v26.60.14) — exact pinned release used by this project.
-- LiteLDev XMake repository, [LeviLamina 26.60.14 package recipe](https://github.com/LiteLDev/xmake-repo/blob/v26.60.14/packages/l/levilamina/versions/26_60_14.lua) — pins `bedrockdata v26.60.5-client.22` for the client.
+- LiteLDev XMake repository, [LeviLamina 26.60.14 package recipe](https://github.com/LiteLDev/xmake-repo/blob/main/packages/l/levilamina/versions/26_60_14.lua) — pins `bedrockdata v26.60.5-client.22` for the client.
 - LeviLamina, [RendererContextD3D11.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/client/common/mc/external/bgfx/RendererContextD3D11.h) and [RendererContextD3D12.h](https://github.com/LiteLDev/LeviLamina/blob/v26.60.14/src/client/common/mc/external/bgfx/RendererContextD3D12.h) — concrete context declarations and device fields.
 - Mojang, [Minecraft 1.16.200 release notes](https://feedback.minecraft.net/hc/en-us/articles/360052712132-Minecraft-1-16-200-Bedrock) — confirms RenderDragon became available on Windows.
 - Mojang, [New Render Dragon Features for Creators](https://www.minecraft.net/en-us/creator/article/new-render-dragon-features-creators) — describes the deferred rendering pipeline.

@@ -1,0 +1,34 @@
+name: Repository scaffold check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate initial project structure
+        shell: pwsh
+        run: |
+          $required = @(
+            "README.md",
+            "docs/architecture.md",
+            "src/vr/README.md",
+            "src/bridge/README.md",
+            "src/rendering/README.md",
+            "src/input/README.md",
+            "src/mod/README.md"
+          )
+
+          $missing = @($required | Where-Object { -not (Test-Path $_) })
+          if ($missing.Count -gt 0) {
+            Write-Error ("Missing required project files: " + ($missing -join ", "))
+            exit 1
+          }
+
+          Write-Host "BedrockVR repository scaffold is present."

@@ -1,0 +1,29 @@
+# Build output
+build/
+bin/
+obj/
+out/
+dist/
+*.dll
+*.exe
+*.lib
+*.pdb
+*.ilk
+*.obj
+*.exp
+
+# IDE and editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# xmake
+.xmake/
+
+# Logs and temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

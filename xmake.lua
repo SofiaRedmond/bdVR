@@ -1,5 +1,7 @@
 add_rules("mode.debug", "mode.release")
 
+-- Use a project-local LeviLamina package overlay to apply a narrowly scoped upstream header fix.
+add_repositories("bdvr-local packages", {rootdir = os.scriptdir()})
 add_repositories("levimc-repo https://github.com/LiteLDev/xmake-repo.git")
 
 option("target_type")

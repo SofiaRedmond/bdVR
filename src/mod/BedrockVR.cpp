@@ -94,10 +94,18 @@ bool BedrockVR::enable() {
                 static_cast<int>(mOpenXR.d3d12RequirementsResult())
             );
         }
+    } else if (mOpenXR.lastResult() == XR_ERROR_FORM_FACTOR_UNAVAILABLE) {
+        getSelf().getLogger().warn(
+            "OpenXR xrGetSystem failed: XR_ERROR_FORM_FACTOR_UNAVAILABLE ({}). "
+            "The runtime was found, but it did not provide an available HMD system. "
+            "Make sure the Quest is awake and the active Link session is running. "
+            "BedrockVR will remain enabled without VR.",
+            static_cast<int>(mOpenXR.lastResult())
+        );
     } else {
         getSelf().getLogger().warn(
-            "OpenXR initialization or HMD discovery failed (result: {}). "
-            "BedrockVR will remain enabled without VR until an OpenXR runtime is available.",
+            "OpenXR initialization failed (result: {}). "
+            "BedrockVR will remain enabled without VR.",
             static_cast<int>(mOpenXR.lastResult())
         );
     }

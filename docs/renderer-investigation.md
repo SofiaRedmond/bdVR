@@ -34,6 +34,22 @@ The subsequent `latest.log` confirms successful OpenXR HMD discovery:
 
 This confirms that the active Oculus OpenXR runtime and Quest HMD are available, and that the runtime's required adapter is the RTX 4050. It does **not** yet prove that RenderDragon itself is using that adapter. BGFX private renderer-context inspection remains disabled because a previous virtual call through an invalid non-null sentinel pointer caused an access violation.
 
+## LeviLamina 26.60.14 header findings
+
+Inspection of the exact v26.60.14 generated headers found:
+
+- `mce::framebuilder::FrameBuilder` exposes supported renderer APIs, render-resolution information, frame lifecycle methods, and resource wrapping APIs, but no public getter for the active D3D device or command queue.
+- `FrameBuilderInitDependencies` and `FrameBuilderContext` expose opaque `UntypedStorage` fields rather than named device members. Their layout is not a supported device-access contract.
+- BGFX's D3D11 renderer-context class contains an `ID3D11Device*` member; the D3D12 renderer-context class contains an `ID3D12Device*` member and internal command-queue state. These are private implementation details.
+- The previously observed BGFX context slots included a non-null invalid sentinel. Therefore, obtaining a pointer from a private global/context slot and immediately treating it as a polymorphic renderer object is unsafe. A null check is insufficient.
+- BGFX `PlatformData` and `InternalData` declarations in these generated headers are empty wrappers, so they do not provide a useful typed public accessor in this LeviLamina build.
+
+### Integration decision
+
+Do not add a device getter by reading private `TypedStorage` fields or casting the BGFX context slots. The header declarations establish where device state exists in BGFX's implementation, but do not establish a safe object pointer, synchronization point, or lifetime guarantee.
+
+Before attempting a graphics binding, investigate a version-pinned and lifecycle-safe route such as an existing supported renderer callback or a carefully validated hook around renderer initialization. Any candidate must prove that it runs on the correct render thread, after device creation and before device destruction, and must validate the active renderer type and device LUID without dereferencing an unverified pointer.
+
 ## Current renderer investigation
 
 The next blocker is identifying RenderDragon's actual D3D device/backend and safely obtaining the device/queue needed by the OpenXR graphics binding. Do not infer the selected backend from the supported-renderer list or from the matching system adapter alone.

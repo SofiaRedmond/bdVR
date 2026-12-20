@@ -94,3 +94,23 @@ The code does not yet create an OpenXR session, graphics binding, swapchain, or 
 - LeviLamina v26.60.14, [release](https://github.com/LiteLDev/LeviLamina/releases/tag/v26.60.14).
 - LeviLamina, [FrameBuilder API](https://levimc.org/LeviLamina/api/da/d9d/classmce_1_1framebuilder_1_1FrameBuilder.html).
 - Mojang, [Minecraft 1.16.200 release notes](https://feedback.minecraft.net/hc/en-us/articles/360052712132-Minecraft-1-16-200-Bedrock).
+
+
+## Additional lifecycle/API audit
+
+A follow-up audit of the LeviLamina v26.60.14 client headers checked the exposed FrameBuilder interface and the available render events:
+
+- `mce::framebuilder::FrameBuilder` is an abstract interface with frame lifecycle calls (`startFrame`, `endFrame`, `discardFrame`), capability queries, and resource APIs. Its public virtual interface still contains no accessor for the active D3D11 device, D3D12 device, or command queue.
+- `ll::event::render::RenderEvent` is an empty base event.
+- The exposed `BeforeUIRenderEvent` and `AfterUIRenderEvent` carry UI screen and UI render-context references. They are not a general RenderDragon frame/device lifecycle callback and do not provide a documented D3D device accessor.
+- The candidate `BgfxFrameBuilder.h` path is not present at the expected location in the v26.60.14 source tree; the generated public `FrameBuilder.h` remains the relevant interface declaration inspected here.
+
+### Consequence
+
+The available public FrameBuilder and LeviLamina render-event interfaces do not currently provide the device pointer or a safe point to retrieve it. The UI render events are not suitable for creating the OpenXR graphics binding because their context is UI-specific and no device ownership/lifetime contract is exposed.
+
+Do not create an OpenXR session from `BeforeUIRenderEvent` or `AfterUIRenderEvent`, and do not infer that a UI callback runs at a safe point for the main RenderDragon device.
+
+### Next investigation path
+
+The next source-level target is the Minecraft client-side owner/constructor path that creates and stores the `FrameBuilder` instance, plus the RenderDragon initialization path that receives the D3D device. Search for a version-pinned hook point at that construction/initialization boundary, then validate thread, device lifetime, renderer type, and adapter LUID. If no reliable owner/access path is exposed in the generated headers, the remaining work may require a narrowly scoped binary signature/hook tied to the exact Bedrock build rather than a generic LeviLamina event.

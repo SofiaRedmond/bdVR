@@ -10,19 +10,33 @@
 
 ## Runtime test results
 
-The build containing commit `f756d739` was installed and tested in Minecraft Bedrock 1.26.60.5 with LeviLamina 26.60.14.
+Two in-game tests were completed on Minecraft Bedrock 1.26.60.5 with LeviLamina 26.60.14.
 
-Observed in `latest.log`:
+### Test with headset connected but not awake
 
-- BedrockVR loaded successfully.
-- BedrockVR's `enable()` callback ran and returned successfully.
-- OpenXR initialization/HMD discovery returned -35.
-- RenderDragon's supported renderer API list was logged.
-- BGFX private renderer-context inspection was deliberately disabled after an earlier build crashed by calling a virtual method through an invalid non-null sentinel pointer.
-- DXGI enumerated two NVIDIA/Intel adapter pairs plus Microsoft Basic Render Driver. None matched an OpenXR adapter LUID because HMD discovery failed before graphics requirements could be queried.
-- Minecraft continued into a world and BedrockVR disabled cleanly.
+- BedrockVR loaded and enabled without a crash.
+- OpenXR HMD discovery returned -35 (`XR_ERROR_FORM_FACTOR_UNAVAILABLE`).
+- Minecraft reached a world and BedrockVR disabled cleanly.
 
-The user subsequently confirmed that the Quest headset was connected to the PC but was not being worn/awake during this test. This is a plausible explanation for the unavailable HMD form factor, but it is not yet proven. The next runtime test should be performed with the headset awake and inside the active Meta Horizon Link PCVR environment.
+### Test with Quest awake and Meta Horizon Link active
+
+The subsequent `latest.log` confirms successful OpenXR HMD discovery:
+
+- Runtime name: `Oculus`.
+- HMD system discovery succeeded.
+- D3D11 and D3D12 OpenXR graphics extensions were both advertised and enabled.
+- Primary stereo configuration: 2 views, recommended per-view dimensions 2080x2096.
+- Both D3D11 and D3D12 requirements report adapter LUID high=0, low=73929.
+- DXGI adapter 0 is NVIDIA GeForce RTX 4050 Laptop GPU, LUID high=0, low=73929; it matches both OpenXR requirements.
+- Intel UHD Graphics does not match the OpenXR-required LUID.
+- RenderDragon reports support for D3D11 and D3D12 among other APIs. This list does not establish which backend/device the game actually selected.
+- Minecraft reached a world and BedrockVR disabled cleanly.
+
+This confirms that the active Oculus OpenXR runtime and Quest HMD are available, and that the runtime's required adapter is the RTX 4050. It does **not** yet prove that RenderDragon itself is using that adapter. BGFX private renderer-context inspection remains disabled because a previous virtual call through an invalid non-null sentinel pointer caused an access violation.
+
+## Current renderer investigation
+
+The next blocker is identifying RenderDragon's actual D3D device/backend and safely obtaining the device/queue needed by the OpenXR graphics binding. Do not infer the selected backend from the supported-renderer list or from the matching system adapter alone.
 
 ## Renderer access safety
 

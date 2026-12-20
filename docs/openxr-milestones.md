@@ -14,7 +14,13 @@
 
 ## Current runtime test
 
-The first in-game test after disabling unsafe private BGFX context inspection completed without a crash and reached a world. OpenXR HMD discovery returned `-35` (`XR_ERROR_FORM_FACTOR_UNAVAILABLE`). The user confirmed that Meta Horizon Link was configured as the active OpenXR runtime, but the Quest was connected and not being worn/awake during that test. Retest with the headset awake inside the active Link PCVR environment is pending.
+Two in-game tests completed without a crash and reached a world.
+
+- With the Quest connected but not awake, OpenXR HMD discovery returned `-35` (`XR_ERROR_FORM_FACTOR_UNAVAILABLE`).
+- With the Quest awake inside Meta Horizon Link, the runtime was identified as `Oculus`, HMD discovery succeeded, D3D11 and D3D12 extensions were enabled, and the primary stereo configuration reported two views at 2080x2096 per view.
+- The OpenXR-required adapter LUID was high=0, low=73929 for both D3D APIs. DXGI adapter 0, NVIDIA GeForce RTX 4050 Laptop GPU, matched that LUID.
+- The matching OpenXR adapter is not proof that RenderDragon uses that same device. Actual renderer device discovery and safe access remain pending.
+- The user successfully entered a world; BedrockVR disabled cleanly at the end of the session.
 
 ## Not implemented
 

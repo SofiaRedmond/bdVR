@@ -132,3 +132,19 @@ The headers establish a useful ownership chain around GameRenderer and CommandLi
 Do not reinterpret the opaque RenderDevice storage, the GameRenderer optional reference, or RenderContext storage as native pointers. The next investigation should focus on the exact initialization implementation/symbol boundary where `CommandListQueue` receives its `mce::RenderDevice&`, or on a documented RenderDevice resource interface inherited through `ResourceBase`. Any hook must be pinned to Minecraft 1.26.60.05 and validated for render-thread execution and device lifetime before it is used for OpenXR.
 
 This remains an investigation only: no OpenXR graphics binding or session is created, and no code path was changed as part of this audit.
+
+
+## Follow-up: RenderGraph and render-pass API audit
+
+The exact v26.60.14 client headers for the adjacent render-graph layer were inspected:
+
+- `mce::RenderGraph` contains opaque storage and exposes only `preRenderUpdate(ScreenContext&)`; no device or command-queue accessor is declared.
+- `rendergraph::RenderContext` contains references to `BaseActorRenderContext` and `FrameRenderObject`, not an exposed D3D device.
+- `rendergraph::Pass` and `RenderPass` expose execution/render virtual methods receiving that render-graph context. The context's declared contract does not provide a graphics-device accessor.
+- `mce::RenderContextBase` contains opaque storage only in the generated header. No public D3D interface is declared there.
+
+### Updated conclusion
+
+The public/generated header surface audited so far does not expose the native D3D device through GameRenderer, MinecraftGraphics, RenderGraph, rendergraph::RenderContext, CommandListQueue, mce::RenderContext, or mce::RenderDevice. Render-pass callbacks are not a supported substitute for an OpenXR graphics binding: the rendergraph context does not expose the D3D device, and adding a callback alone would not establish the correct device lifetime, frame synchronization, or swapchain integration.
+
+The strongest remaining route is to inspect the exact Minecraft 1.26.60.05 binary's exported/imported symbols and disassembly around the CommandListQueue constructor and RenderDevice initialization, then determine whether a stable version-pinned hook can capture the RenderDevice pointer at construction. Do not infer the D3D device from opaque storage or call undocumented vtable slots. No code change or OpenXR session was made in this audit.

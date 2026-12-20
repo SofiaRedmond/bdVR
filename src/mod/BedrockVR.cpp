@@ -11,15 +11,9 @@
 #include "mc/common/Globals.h"
 #include "mc/deps/minecraft_renderer/framebuilder/FrameBuilder.h"
 #include "mc/external/render_dragon/platform/RenderAPI.h"
-#include "mc/external/bgfx/bgfx.h"
-#include "mc/external/bgfx/Context.h"
-#include "mc/external/bgfx/RendererContextI.h"
-#include "mc/external/bgfx/RendererContextD3D11.h"
-#include "mc/external/bgfx/RendererContextD3D12.h"
 
 #include <d3d11.h>
 #include <dxgi.h>
-#include <cstring>
 #include "rendering/DxgiAdapterProbe.h"
 
 namespace bedrockvr {
@@ -44,119 +38,6 @@ const char* renderApiName(dragon::platform::RenderAPI api) noexcept {
     }
 }
 
-void logNativeRendererAdapter(char const* slot, bgfx::RendererContextI* renderer, char const* rendererName) {
-    auto& logger = BedrockVR::getInstance().getSelf().getLogger();
-
-    // The pinned LeviLamina headers expose these concrete context classes
-    // and their device members. Downcast only after the virtual backend name
-    // identifies the corresponding BGFX implementation.
-    if (std::strcmp(rendererName, "Direct3D 11") == 0) {
-        auto* context = static_cast<bgfx::d3d11::RendererContextD3D11*>(renderer);
-        ID3D11Device* device = context->m_device;
-        if (!device) {
-            logger.warn("bgfx renderer context '{}': D3D11 device pointer is null.", slot);
-            return;
-        }
-
-        IDXGIDevice* dxgiDevice = nullptr;
-        HRESULT hr = device->QueryInterface(IID_PPV_ARGS(&dxgiDevice));
-        if (FAILED(hr) || !dxgiDevice) {
-            logger.warn("bgfx renderer context '{}': QueryInterface(IDXGIDevice) failed: 0x{:08X}.", slot, static_cast<unsigned int>(hr));
-            return;
-        }
-
-        IDXGIAdapter* adapter = nullptr;
-        hr = dxgiDevice->GetAdapter(&adapter);
-        dxgiDevice->Release();
-        if (FAILED(hr) || !adapter) {
-            logger.warn("bgfx renderer context '{}': GetAdapter failed: 0x{:08X}.", slot, static_cast<unsigned int>(hr));
-            return;
-        }
-
-        DXGI_ADAPTER_DESC description{};
-        hr = adapter->GetDesc(&description);
-        adapter->Release();
-        if (FAILED(hr)) {
-            logger.warn("bgfx renderer context '{}': GetDesc failed: 0x{:08X}.", slot, static_cast<unsigned int>(hr));
-            return;
-        }
-
-        logger.info(
-            "bgfx renderer context '{}': native D3D11 adapter LUID high={}, low={}, vendor={}, device={}.",
-            slot,
-            static_cast<unsigned int>(description.AdapterLuid.HighPart),
-            description.AdapterLuid.LowPart,
-            description.VendorId,
-            description.DeviceId
-        );
-        return;
-    }
-
-    if (std::strcmp(rendererName, "Direct3D 12") == 0) {
-        auto* context = static_cast<bgfx::d3d12::RendererContextD3D12*>(renderer);
-        ID3D12Device* device = context->m_device;
-        if (!device) {
-            logger.warn("bgfx renderer context '{}': D3D12 device pointer is null.", slot);
-            return;
-        }
-
-        // LeviLamina's generated D3D12 headers intentionally forward-declare
-        // some SDK structures; including the full Windows SDK d3d12.h here
-        // causes type redefinitions. Keep this branch to safe device-presence
-        // diagnostics until an ABI-compatible adapter query is available.
-        logger.info(
-            "bgfx renderer context '{}': native D3D12 device is present at {}. Adapter LUID query is deferred.",
-            slot,
-            static_cast<void*>(device)
-        );
-        return;
-    }
-
-    logger.info("bgfx renderer context '{}': native adapter query not implemented for backend '{}'.", slot, rendererName);
-}
-
-void logBgfxRendererContext(char const* slot, bgfx::RendererContextI* renderer) {
-    if (!renderer) {
-        BedrockVR::getInstance().getSelf().getLogger().info("bgfx renderer context '{}': not initialized / null.", slot);
-        return;
-    }
-
-    const char* rendererName = renderer->getRendererName();
-    const auto rendererType = renderer->getRendererType();
-    BedrockVR::getInstance().getSelf().getLogger().info(
-        "bgfx renderer context '{}': backend='{}', renderer type={}.",
-        slot,
-        rendererName ? rendererName : "(unnamed)",
-        static_cast<int>(rendererType)
-    );
-
-    if (rendererName) {
-        logNativeRendererAdapter(slot, renderer, rendererName);
-    }
-}
-
-bool logActiveBgfxRendererContexts() {
-    // These are version-pinned LeviLamina/bgfx internals, not a stable public
-    // API. Read only the declared fields from the exact 26.60.14 headers;
-    // never infer offsets or retain these pointers beyond this diagnostic.
-    bgfx::Context* context = bgfx::s_ctx();
-    if (!context) {
-        return false;
-    }
-
-    auto* renderContext = context->m_renderCtx;
-    auto* mainContext = context->m_renderMain;
-    if (!renderContext && !mainContext) {
-        return false;
-    }
-    if (renderContext) {
-        logBgfxRendererContext("render", renderContext);
-    }
-    if (mainContext) {
-        logBgfxRendererContext("main", mainContext);
-    }
-    return true;
-}
 
 } // namespace
 
@@ -242,24 +123,12 @@ bool BedrockVR::enable() {
         );
     }
 
-    // bgfx's live renderer contexts expose the selected backend name/type.
-    // This reads version-pinned fields from LeviLamina 26.60.14 and is a
-    // diagnostic only; it does not take ownership of or modify the contexts.
-    mRendererDiagnosticsComplete = logActiveBgfxRendererContexts();
-    if (!mRendererDiagnosticsComplete) {
-        getSelf().getLogger().info("BGFX renderer context is not ready yet; will retry the read-only diagnostic on client level ticks.");
-        mRendererRetryListener = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientLevelTickEvent>(
-            [this](ll::event::ClientLevelTickEvent&) {
-                if (mRendererDiagnosticsComplete) {
-                    return;
-                }
-                if (logActiveBgfxRendererContexts()) {
-                    mRendererDiagnosticsComplete = true;
-                    getSelf().getLogger().info("BGFX renderer context diagnostic completed after renderer initialization.");
-                }
-            }
-        );
-    }
+    // Do not dereference BGFX's private renderer-context pointers here.
+    // On this Bedrock/LeviLamina build one slot contains a non-null sentinel,
+    // not a valid RendererContextI object; probing it caused an access violation.
+    getSelf().getLogger().info(
+        "BGFX private renderer-context inspection is disabled; active backend identification is deferred."
+    );
 
     // DXGI inventory helps map the OpenXR-required LUID to a local adapter.
     // It is deliberately not described as Bedrock's active renderer device.

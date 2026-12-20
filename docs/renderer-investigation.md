@@ -114,3 +114,21 @@ Do not create an OpenXR session from `BeforeUIRenderEvent` or `AfterUIRenderEven
 ### Next investigation path
 
 The next source-level target is the Minecraft client-side owner/constructor path that creates and stores the `FrameBuilder` instance, plus the RenderDragon initialization path that receives the D3D device. Search for a version-pinned hook point at that construction/initialization boundary, then validate thread, device lifetime, renderer type, and adapter LUID. If no reliable owner/access path is exposed in the generated headers, the remaining work may require a narrowly scoped binary signature/hook tied to the exact Bedrock build rather than a generic LeviLamina event.
+
+
+## Follow-up: GameRenderer and render-device ownership audit
+
+A further audit of the exact LeviLamina v26.60.14 client headers traced the nearby graphics objects:
+
+- `GameRenderer` stores a typed reference to `MinecraftGraphics`, a typed `mce::RenderGraph`, and an optional reference to `CommandListQueue`. Its exposed methods include construction, `createRenderGraph(RenderContext&, bool)`, and `renderCurrentFrame(float)`; no public getter for a D3D device or graphics queue is declared.
+- `MinecraftGraphics` is constructed with an `mce::RenderContext&`. Its declared members are shader/quad/immediate-buffer/PBR/image-loader and gameplay-graphics resources. Its public API does not expose a D3D device.
+- The client `CommandListQueue` constructor takes an `mce::RenderDevice&`, which confirms that the renderer's command-list infrastructure is initialized with a RenderDevice reference. However, the class exposes command-list scheduling/processing methods only; it has no public RenderDevice accessor.
+- `mce::RenderDevice` is a singleton/resource-base type in the generated header, but its own storage is an opaque `UntypedStorage` field and the header declares no public D3D11/D3D12 device accessor. `mce::RenderContext` similarly exposes only a frame-state field and viewport helper in this header.
+
+### Updated assessment
+
+The headers establish a useful ownership chain around GameRenderer and CommandListQueue, and show that a RenderDevice is passed into command-list queue construction. They do not expose a supported route from those objects to the underlying native D3D device. The fact that the relevant members are typed as `TypedStorage` or `UntypedStorage` does not establish safe access to their internal representation.
+
+Do not reinterpret the opaque RenderDevice storage, the GameRenderer optional reference, or RenderContext storage as native pointers. The next investigation should focus on the exact initialization implementation/symbol boundary where `CommandListQueue` receives its `mce::RenderDevice&`, or on a documented RenderDevice resource interface inherited through `ResourceBase`. Any hook must be pinned to Minecraft 1.26.60.05 and validated for render-thread execution and device lifetime before it is used for OpenXR.
+
+This remains an investigation only: no OpenXR graphics binding or session is created, and no code path was changed as part of this audit.

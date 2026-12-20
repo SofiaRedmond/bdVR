@@ -148,3 +148,31 @@ The exact v26.60.14 client headers for the adjacent render-graph layer were insp
 The public/generated header surface audited so far does not expose the native D3D device through GameRenderer, MinecraftGraphics, RenderGraph, rendergraph::RenderContext, CommandListQueue, mce::RenderContext, or mce::RenderDevice. Render-pass callbacks are not a supported substitute for an OpenXR graphics binding: the rendergraph context does not expose the D3D device, and adding a callback alone would not establish the correct device lifetime, frame synchronization, or swapchain integration.
 
 The strongest remaining route is to inspect the exact Minecraft 1.26.60.05 binary's exported/imported symbols and disassembly around the CommandListQueue constructor and RenderDevice initialization, then determine whether a stable version-pinned hook can capture the RenderDevice pointer at construction. Do not infer the D3D device from opaque storage or call undocumented vtable slots. No code change or OpenXR session was made in this audit.
+
+## Follow-up: RenderDevice constructor availability and hook constraints (2026-12-19)
+
+The exact LeviLamina v26.60.14 client headers were inspected:
+
+- `mce::RenderDevice` declares a default constructor and destructor marked `MCNAPI`.
+- `CommandListQueue` declares a constructor taking `mce::RenderDevice&`, but that declaration is also marked `MCNAPI`.
+- `RenderDeviceBase` and `RenderDeviceNull` expose only generated opaque storage; neither declares a native D3D accessor.
+- `ResourceBase<T>` and `Singleton<T>` are empty generated template declarations in the shipped headers. They do not provide a usable public `getInstance()` API in this header set.
+
+LeviLamina's own `AGENTS.md` explicitly defines `MCNAPI` as a symbol that is deliberately unavailable and says not to call it. Therefore, the constructor declaration is not a supported direct-call integration point. A detour might theoretically target a version-specific implementation address, but no exact symbol/address or machine-code signature has been established for Minecraft 1.26.60.05. Do not install such a hook based on a guessed mangled name or offset.
+
+LeviLamina does expose a generic hook facility (`ll::memory::hook`, `hookEx`, and the `LL_*_HOOK` macros) that accepts a function pointer, signature, symbol, or address. This only supplies the detour mechanism; it does not identify or validate the target function. The MCNAPI restriction remains.
+
+The generated BGFX DXGI headers (`bgfx/Dxgi.h`, `bgfx/SwapChainDesc.h`) are empty wrappers and do not provide a public swap-chain/device getter. The BGFX private renderer-context slots remain unsafe and must not be probed.
+
+### Candidate next investigation
+
+Investigate whether the actual RenderDragon presentation path can be observed through a supported DXGI/D3D interface, without assuming that a generic `Present` hook is sufficient. Before implementing a hook, establish:
+
+1. the actual presentation API and target function used by this exact Minecraft build;
+2. the swap-chain/device ownership and lifetime;
+3. whether the hook runs on the render thread and at a point where OpenXR frame submission can be synchronized safely;
+4. the exact D3D device obtained from the swap chain, then compare its adapter LUID against OpenXR's graphics requirements.
+
+If those facts cannot be established from public headers and source, the next required artifact is the exact installed `Minecraft.Windows.exe` (or a matching symbol/disassembly package) for version 1.26.60.05. ChatGPT's GitHub connection cannot inspect the user's local game binary. No offsets or function signatures should be inferred from the version number alone.
+
+No runtime hook or OpenXR session was added in this investigation.
